@@ -1,0 +1,448 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SidecarApp, Response } from 'sidecar_sdk';
+import {
+  WorkspaceWatcherPool,
+  createEntry,
+  fsPathToUri,
+  listDirectory,
+  openExternally,
+  readFilePreview,
+  readRawFile,
+  renameEntry,
+  revealInExplorer,
+  searchWorkspace,
+  uriToFsPath,
+} from './fs_service.mjs';
+import {
+  getGitOverview,
+  gitCommit,
+  gitCommitFiles,
+  gitStageFile,
+  gitUnstageFile,
+} from './git_service.mjs';
+import { readTurnFiles } from './turn_files_service.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const UI_TOKEN = process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || '';
+const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR?.trim() || '';
+const RECENT_FILE = DATA_DIR ? join(DATA_DIR, 'recent_workspaces.json') : '';
+
+const watchers = new WorkspaceWatcherPool();
+
+function installEpipeGuard() {
+  const isEpipe = (err) => err?.code === 'EPIPE';
+  for (const stream of [process.stdout, process.stderr]) {
+    stream?.on?.('error', (err) => {
+      if (!isEpipe(err)) throw err;
+    });
+  }
+  process.on('uncaughtException', (err) => {
+    if (isEpipe(err)) return;
+    try { console.error('[workspace-file-tree] uncaughtException:', err); } catch {}
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (err) => {
+    if (isEpipe(err)) return;
+    try { console.error('[workspace-file-tree] unhandledRejection:', err); } catch {}
+  });
+}
+
+function runAgentApiAsync(args, { projectId } = {}) {
+  const env = { ...process.env };
+  if (projectId) env.ANTIGRAVITY_PROJECT_ID = projectId;
+  const exe = env.ANTIGRAVITY_AGENTAPI_EXE;
+  const file = exe || 'agentapi';
+  const execArgs = exe ? ['agentapi', ...args] : args;
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(
+      file,
+      execArgs,
+      { encoding: 'utf-8', env, windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout) => {
+        if (err) {
+          rejectPromise(err);
+          return;
+        }
+        try {
+          const out = String(stdout ?? '').trim();
+          resolvePromise(out ? JSON.parse(out) : {});
+        } catch (parseErr) {
+          rejectPromise(parseErr);
+        }
+      }
+    );
+  });
+}
+
+function readRecentWorkspaces() {
+  if (!RECENT_FILE || !existsSync(RECENT_FILE)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(RECENT_FILE, 'utf-8'));
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((p) => typeof p === 'string' && p.trim() && existsSync(p))
+      .slice(0, 12)
+      .map((p) => ({ path: p, name: basename(p) || p, uri: fsPathToUri(p) }));
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentWorkspace(fsPath) {
+  if (!RECENT_FILE || !fsPath) return;
+  try {
+    mkdirSync(dirname(RECENT_FILE), { recursive: true });
+    let list = [];
+    if (existsSync(RECENT_FILE)) {
+      try {
+        const parsed = JSON.parse(readFileSync(RECENT_FILE, 'utf-8'));
+        if (Array.isArray(parsed)) list = parsed.filter((x) => typeof x === 'string');
+      } catch {}
+    }
+    const clean = resolve(fsPath);
+    const next = [clean, ...list.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
+    writeFileSync(RECENT_FILE, JSON.stringify(next, null, 2), 'utf-8');
+  } catch {}
+}
+
+function jsonError(err) {
+  const status = typeof err?.status === 'number' ? err.status : 500;
+  return new Response(JSON.stringify({ error: err?.message || String(err) }), {
+    status,
+    contentType: 'application/json; charset=utf-8',
+  });
+}
+
+function readStatic(filename, contentType) {
+  return () => {
+    try {
+      return new Response(readFileSync(join(__dirname, filename), 'utf-8'), {
+        status: 200,
+        contentType,
+        headers: {
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    } catch (err) {
+      return new Response(`Error loading ${filename}: ${err.message}`, {
+        status: 500,
+        contentType: 'text/plain; charset=utf-8',
+      });
+    }
+  };
+}
+
+async function resolveConversationWorkspaces(conversationId) {
+  if (!conversationId || !/^[0-9a-zA-Z_-]+$/.test(conversationId)) {
+    return [];
+  }
+  try {
+    const data = await runAgentApiAsync(['get-conversation-metadata', conversationId]);
+    const meta =
+      data?.response?.conversationMetadata?.metadata ??
+      data?.response?.conversation_metadata?.metadata ??
+      data?.conversationMetadata?.metadata ??
+      data?.metadata;
+    const uris = meta?.workspaceUris ?? meta?.workspace_uris ?? [];
+    if (!Array.isArray(uris)) return [];
+    const results = [];
+    for (const uri of uris) {
+      const fsPath = uriToFsPath(uri);
+      if (fsPath && existsSync(fsPath)) {
+        try {
+          if (statSync(fsPath).isDirectory()) {
+            results.push({ uri: fsPathToUri(fsPath), path: fsPath, name: basename(fsPath) || fsPath });
+          }
+        } catch {}
+      }
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+async function main() {
+  installEpipeGuard();
+  const app = new SidecarApp();
+
+  app.page('/', readStatic('index.html', 'text/html; charset=utf-8'));
+  app.page('/index.html', readStatic('index.html', 'text/html; charset=utf-8'));
+  app.page('/styles.css', readStatic('styles.css', 'text/css; charset=utf-8'));
+  app.page('/app.js', readStatic('app.js', 'application/javascript; charset=utf-8'));
+
+  app.api('/api/resolve-workspace', async (data = {}) => {
+    const convId = String(data.conversationId || app.config?.conversationId || '').trim();
+    const workspaces = await resolveConversationWorkspaces(convId);
+    for (const ws of workspaces) {
+      watchers.touch(ws.path);
+      recordRecentWorkspace(ws.path);
+    }
+    return {
+      workspaces,
+      recent: readRecentWorkspaces(),
+    };
+  }, 'POST');
+
+  app.api('/api/validate-root', (data = {}) => {
+    try {
+      const raw = String(data.path || '').trim();
+      const fsPath = uriToFsPath(raw);
+      if (!fsPath || !existsSync(fsPath)) {
+        return jsonError(Object.assign(new Error('目录不存在，请检查路径'), { status: 404 }));
+      }
+      if (!statSync(fsPath).isDirectory()) {
+        return jsonError(Object.assign(new Error('输入的路径是文件而不是目录'), { status: 400 }));
+      }
+      watchers.touch(fsPath);
+      recordRecentWorkspace(fsPath);
+      return {
+        workspace: {
+          uri: fsPathToUri(fsPath),
+          path: fsPath,
+          name: basename(fsPath) || fsPath,
+        },
+        recent: readRecentWorkspaces(),
+      };
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/list', async (data = {}) => {
+    try {
+      const rootPath = uriToFsPath(data.rootPath || data.rootUri || '');
+      const result = await listDirectory({
+        rootPath,
+        relPath: data.relPath || '',
+        showHidden: data.showHidden !== false,
+        compactFolders: data.compactFolders !== false,
+      });
+      const watchState = watchers.touch(result.rootPath);
+      recordRecentWorkspace(result.rootPath);
+      return { ...result, rev: watchState.rev, watching: watchState.watching };
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/watch-version', (data = {}) => {
+    const roots = Array.isArray(data.roots) ? data.roots : [];
+    const states = {};
+    for (const r of roots) {
+      const fsPath = uriToFsPath(r);
+      if (fsPath) states[r] = watchers.touch(fsPath);
+    }
+    return { states };
+  }, 'POST');
+
+  app.api('/api/preview', (data = {}) => {
+    try {
+      return readFilePreview({
+        rootPath: data.rootPath || data.rootUri || '',
+        relPath: data.relPath || '',
+        maxBytes: data.maxBytes,
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  // Authenticated GET endpoint for <img> preview tags
+  app.api('/api/raw', (data = {}) => {
+    try {
+      if (UI_TOKEN && data.sig !== UI_TOKEN) {
+        return new Response(JSON.stringify({ error: 'unauthorized' }), {
+          status: 401,
+          contentType: 'application/json; charset=utf-8',
+        });
+      }
+      const res = readRawFile({
+        rootPath: data.rootPath || data.rootUri || '',
+        relPath: data.relPath || '',
+      });
+      return new Response(res.body, {
+        status: res.status,
+        contentType: res.contentType,
+        headers: res.headers,
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'GET');
+
+  app.api('/api/search', (data = {}) => {
+    try {
+      return searchWorkspace({
+        rootPath: data.rootPath || data.rootUri || '',
+        query: data.query || '',
+        showHidden: data.showHidden !== false,
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/create', (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const result = createEntry({
+        rootPath,
+        parentRelPath: data.parentRelPath || '',
+        name: data.name,
+        type: data.type === 'dir' ? 'dir' : 'file',
+      });
+      watchers.bump(rootPath);
+      return result;
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/rename', (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const result = renameEntry({
+        rootPath,
+        relPath: data.relPath || '',
+        newName: data.newName,
+      });
+      watchers.bump(rootPath);
+      return result;
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/open-external', async (data = {}) => {
+    try {
+      return await openExternally({
+        rootPath: data.rootPath || data.rootUri || '',
+        relPath: data.relPath || '',
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/reveal', async (data = {}) => {
+    try {
+      return await revealInExplorer({
+        rootPath: data.rootPath || data.rootUri || '',
+        relPath: data.relPath || '',
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/recent', () => ({ recent: readRecentWorkspaces() }), 'POST');
+
+  // Git drawer APIs
+  app.api('/api/git/overview', async (data = {}) => {
+    try {
+      return await getGitOverview({
+        rootPath: data.rootPath || data.rootUri || '',
+        branch: data.branch || '',
+        limit: data.limit || 60,
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/stage', async (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const res = await gitStageFile({ rootPath, relPath: data.relPath || '' });
+      watchers.bump(rootPath);
+      return res;
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/unstage', async (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const res = await gitUnstageFile({ rootPath, relPath: data.relPath || '' });
+      watchers.bump(rootPath);
+      return res;
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/commit', async (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const res = await gitCommit({
+        rootPath,
+        message: data.message,
+        stageAll: data.stageAll !== false,
+      });
+      watchers.bump(rootPath);
+      return res;
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/commit-files', async (data = {}) => {
+    try {
+      return await gitCommitFiles({
+        rootPath: data.rootPath || data.rootUri || '',
+        hash: data.hash || '',
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  // Turn files API
+  app.api('/api/turn-files', (data = {}) => {
+    try {
+      const convId = String(data.conversationId || app.config?.conversationId || '').trim();
+      return readTurnFiles(convId, { limit: data.limit || 200 });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  const ready = app.run();
+
+  // Replace built-in sync agentapi handlers with async ones so metadata lookups never stall the event loop.
+  app.api('/_sidecar/send-message', (data = {}) => {
+    const args = ['send-message'];
+    if (data.title) args.push('--title', data.title);
+    args.push(data.conversationId, data.message);
+    return runAgentApiAsync(args, { projectId: data.projectId });
+  }, 'POST');
+  app.api('/_sidecar/new-conversation', (data = {}) =>
+    runAgentApiAsync(['new-conversation', '--model', data.model || 'flash', data.message], { projectId: data.projectId }),
+    'POST'
+  );
+  app.api('/_sidecar/get-conversation-metadata', (data = {}) =>
+    runAgentApiAsync(['get-conversation-metadata', data.conversationId]),
+    'POST'
+  );
+
+  await ready;
+
+  const shutdown = async () => {
+    watchers.closeAll();
+    try { await app.close(); } catch {}
+    process.exit(0);
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+main().catch((err) => {
+  console.error('[workspace-file-tree] startup failed:', err);
+  process.exit(1);
+});
