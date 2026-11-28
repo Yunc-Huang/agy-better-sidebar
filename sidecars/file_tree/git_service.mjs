@@ -1,0 +1,210 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fsPathToUri, resolveSafeChild, uriToFsPath } from './fs_service.mjs';
+
+function runGit(cwd, args, timeoutMs = 6000) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(
+      'git',
+      ['-c', 'core.quotepath=false', ...args],
+      { cwd, windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' },
+      (err, stdout, stderr) => {
+        if (err) {
+          rejectPromise(new Error((stderr || err.message || '').trim()));
+          return;
+        }
+        resolvePromise(String(stdout ?? ''));
+      }
+    );
+  });
+}
+
+function parsePorcelainStatus(raw) {
+  const entries = [];
+  const tokens = raw.split('\0');
+  for (let i = 0; i < tokens.length; i++) {
+    const entry = tokens[i];
+    if (!entry || entry.length < 4) continue;
+    const x = entry[0];
+    const y = entry[1];
+    const pathPart = entry.slice(3);
+    let origPath = '';
+    if (x === 'R' || x === 'C' || y === 'R' || y === 'C') {
+      origPath = tokens[i + 1] || '';
+      i++;
+    }
+    const cleanPath = pathPart.replace(/\/+$/, '');
+    const isUntracked = x === '?' && y === '?';
+    const staged = x !== ' ' && x !== '?';
+    const unstaged = y !== ' ' && y !== '?';
+    let code = 'M';
+    if (isUntracked) code = 'U';
+    else if (x === 'A' || y === 'A') code = 'A';
+    else if (x === 'D' || y === 'D') code = 'D';
+    else if (x === 'R' || y === 'R') code = 'R';
+    else if (x === 'U' || y === 'U') code = 'C';
+
+    entries.push({
+      path: cleanPath,
+      origPath,
+      name: basename(cleanPath) || cleanPath,
+      dir: dirname(cleanPath) === '.' ? '' : dirname(cleanPath),
+      indexStatus: x,
+      workTreeStatus: y,
+      code,
+      isUntracked,
+      staged,
+      unstaged,
+    });
+  }
+  return entries;
+}
+
+function parseRefNames(refsRaw) {
+  if (!refsRaw) return [];
+  return refsRaw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const headMatch = /^HEAD -> (.+)$/.exec(s);
+      if (headMatch) return { name: headMatch[1], isHead: true };
+      return { name: s, isHead: false };
+    })
+    .filter((r) => r.name !== 'HEAD');
+}
+
+export async function getGitOverview({ rootPath, branch = '', limit = 60 }) {
+  const cleanRoot = uriToFsPath(rootPath);
+  if (!cleanRoot || !existsSync(cleanRoot)) {
+    return { isGitRepo: false, rootPath: cleanRoot };
+  }
+
+  try {
+    const inside = (await runGit(cleanRoot, ['rev-parse', '--is-inside-work-tree'])).trim();
+    if (inside !== 'true') return { isGitRepo: false, rootPath: cleanRoot };
+  } catch {
+    return { isGitRepo: false, rootPath: cleanRoot };
+  }
+
+  let currentBranch = 'HEAD';
+  try {
+    currentBranch = (await runGit(cleanRoot, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim() || 'HEAD';
+  } catch {}
+
+  let statusRaw = '';
+  try {
+    statusRaw = await runGit(cleanRoot, ['status', '--porcelain=v1', '-z', '-uall']);
+  } catch {}
+  const changes = parsePorcelainStatus(statusRaw).map((item) => ({
+    ...item,
+    uri: fsPathToUri(join(cleanRoot, item.path)),
+  }));
+
+  let branches = [];
+  try {
+    const brOut = await runGit(cleanRoot, ['branch', '--format=%(refname:short)']);
+    branches = brOut
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } catch {}
+
+  const logArgs = [
+    'log',
+    `-n`,
+    String(Math.min(Math.max(Number(limit) || 60, 10), 150)),
+    '--format=%H%x1f%h%x1f%P%x1f%D%x1f%s%x1f%an%x1f%ar%x1f%ct%x1e',
+  ];
+  if (branch && branch !== '__all__') {
+    logArgs.push(branch);
+  } else {
+    logArgs.push('--all');
+  }
+
+  const commits = [];
+  try {
+    const logOut = await runGit(cleanRoot, logArgs);
+    for (const rec of logOut.split('\x1e')) {
+      const trimmed = rec.trim();
+      if (!trimmed) continue;
+      const [hash, shortHash, parentsRaw, refsRaw, subject, author, relativeTime, ct] = trimmed.split('\x1f');
+      if (!hash) continue;
+      commits.push({
+        hash,
+        shortHash,
+        parents: parentsRaw ? parentsRaw.split(' ').filter(Boolean) : [],
+        refs: parseRefNames(refsRaw),
+        subject: subject || '(无提交信息)',
+        author: author || '',
+        relativeTime: relativeTime || '',
+        timestampMs: ct ? Number(ct) * 1000 : 0,
+      });
+    }
+  } catch {}
+
+  return {
+    isGitRepo: true,
+    rootPath: cleanRoot,
+    branch: currentBranch,
+    dirty: changes.length > 0,
+    changes,
+    branches,
+    commits,
+  };
+}
+
+export async function gitStageFile({ rootPath, relPath }) {
+  const { root } = resolveSafeChild(rootPath, relPath);
+  await runGit(root, ['add', '--', relPath]);
+  return { ok: true };
+}
+
+export async function gitUnstageFile({ rootPath, relPath }) {
+  const { root } = resolveSafeChild(rootPath, relPath);
+  try {
+    await runGit(root, ['restore', '--staged', '--', relPath]);
+  } catch {
+    await runGit(root, ['reset', 'HEAD', '--', relPath]);
+  }
+  return { ok: true };
+}
+
+export async function gitCommit({ rootPath, message, stageAll = true }) {
+  const msg = String(message || '').trim();
+  if (!msg) {
+    throw Object.assign(new Error('请输入提交信息'), { status: 400 });
+  }
+  const { root } = resolveSafeChild(rootPath, '');
+  if (stageAll) {
+    await runGit(root, ['add', '-A']);
+  }
+  await runGit(root, ['commit', '-m', msg]);
+  return { ok: true };
+}
+
+export async function gitCommitFiles({ rootPath, hash }) {
+  const cleanHash = String(hash || '').trim();
+  if (!/^[0-9a-f]{4,40}$/i.test(cleanHash)) {
+    throw Object.assign(new Error('无效的提交哈希'), { status: 400 });
+  }
+  const { root } = resolveSafeChild(rootPath, '');
+  const out = await runGit(root, ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', cleanHash]);
+  const files = [];
+  for (const line of out.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split('\t');
+    const code = parts[0]?.[0] || 'M';
+    const filePath = parts[parts.length - 1] || '';
+    if (filePath) {
+      files.push({
+        code,
+        path: filePath,
+        name: basename(filePath),
+        uri: fsPathToUri(join(root, filePath)),
+      });
+    }
+  }
+  return { hash: cleanHash, files };
+}
