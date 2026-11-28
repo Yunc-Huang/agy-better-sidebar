@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作区文件树</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top toolbar (2 comfortable rows so controls never crowd) -->
+    <header class="toolbar">
+      <div class="toolbar-row toolbar-search-row">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle cx="7" cy="7" r="4.8"></circle>
+              <path d="M10.7 10.7L14 14"></path>
+            </svg>
+          </span>
+          <input id="search-input" type="text" placeholder="搜索文件名或路径…" autocomplete="off" spellcheck="false" />
+          <button id="search-clear" type="button" class="icon-btn tiny" title="清除搜索" hidden>×</button>
+        </div>
+        <button id="btn-path-bar" type="button" class="mini-btn" title="手动指定本地目录">
+          目录
+        </button>
+      </div>
+      <div class="toolbar-row toolbar-actions">
+        <div class="btn-group">
+          <button id="btn-new-file" type="button" class="icon-btn" title="新建文件">
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V5.5L9.5 2Z"/>
+              <path d="M9.5 2v3.5H13"/>
+              <path d="M8 7.5v4M6 9.5h4"/>
+            </svg>
+          </button>
+          <button id="btn-new-folder" type="button" class="icon-btn" title="新建文件夹">
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3.1l1.3 1.4h5.2A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z"/>
+              <path d="M8 6.8v3.6M6.2 8.6h3.6"/>
+            </svg>
+          </button>
+        </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <div class="btn-group">
+          <button id="btn-toggle-compact" type="button" class="icon-btn active" title="单子目录压缩（开）">
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 4.5h4l1 1.2h7v6.3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.5Z"/>
+              <path d="M5.5 9.2h5M8.5 7.5l2 1.7-2 1.7"/>
+            </svg>
+          </button>
+          <button id="btn-toggle-hidden" type="button" class="icon-btn active" title="显示隐藏/忽略文件（开）">
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8Z"/>
+              <circle cx="8" cy="8" r="1.9"/>
+            </svg>
+          </button>
+        </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <div class="btn-group">
+          <button id="btn-collapse-all" type="button" class="icon-btn" title="全部折叠">
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5.5 8 2.5l4 3"/>
+              <path d="M4 10.5 8 13.5l4-3"/>
+              <path d="M2.5 8h11"/>
+            </svg>
+          </button>
+          <button id="btn-refresh" type="button" class="icon-btn" title="立即刷新">
+            <svg class="spin-target" viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.2 8a5.2 5.2 0 1 1-1.3-3.4"/>
+              <path d="M13.4 2.6v2.7h-2.7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Optional manual folder bar -->
+    <div id="manual-bar" class="manual-bar" hidden>
+      <input id="manual-path-input" type="text" placeholder="输入本地目录路径后回车，例如 C:\Users\..." spellcheck="false" />
+      <button id="manual-path-go" type="button" class="mini-btn primary">打开</button>
+      <button id="manual-path-reset" type="button" class="mini-btn" title="恢复跟随当前工作区" hidden>跟随工作区</button>
+    </div>
+
+    <!-- Main split area: Tree + Resizable Preview -->
+    <div id="split-container" class="split-container">
+      <main id="tree-pane" class="tree-pane" tabindex="0" role="tree" aria-label="工作区文件树">
+        <div id="tree-content" class="tree-content"></div>
+      </main>
+
+      <div id="splitter" class="splitter" hidden aria-label="拖拽调整预览高度"></div>
+
+      <section id="preview-pane" class="preview-pane" hidden aria-label="文件快速预览">
+        <div class="preview-header">
+          <div class="preview-top-row">
+            <div class="preview-title-group">
+              <span id="preview-icon" class="preview-icon"></span>
+              <div class="preview-titles">
+                <div id="preview-name" class="preview-name"></div>
+                <div id="preview-meta" class="preview-meta"></div>
+              </div>
+            </div>
+            <button id="btn-close-preview" type="button" class="icon-btn" title="关闭预览">×</button>
+          </div>
+          <div class="preview-actions">
+            <button id="btn-md-mode" type="button" class="mini-btn" hidden title="切换 Markdown 渲染/源码">源码</button>
+            <button id="btn-wrap-mode" type="button" class="mini-btn" hidden title="切换自动换行">换行</button>
+            <button id="btn-copy-preview" type="button" class="mini-btn" hidden title="复制内容">复制</button>
+            <div class="preview-actions-spacer"></div>
+            <button id="btn-open-ext" type="button" class="mini-btn" title="用系统默认程序打开">外部打开</button>
+            <button id="btn-open-tab" type="button" class="mini-btn primary" title="在 Antigravity 侧栏文件标签中打开">打开文件</button>
+          </div>
+        </div>
+        <div id="preview-body" class="preview-body"></div>
+      </section>
+
+      <!-- Collapsible & Draggable Bottom Drawer (Git + 本轮文件) -->
+      <div id="drawer-splitter" class="splitter drawer-splitter" aria-label="拖拽调整底部叠层高度"></div>
+      <section id="bottom-drawer" class="bottom-drawer" aria-label="Git 与本轮文件">
+        <div class="drawer-header">
+          <div class="drawer-tabs" role="tablist">
+            <button id="tab-git" type="button" class="drawer-tab active" role="tab" aria-selected="true">
+              Git <span id="git-changes-badge" class="drawer-badge" hidden>0</span>
+            </button>
+            <button id="tab-turn-files" type="button" class="drawer-tab" role="tab" aria-selected="false">
+              本轮文件 <span id="turn-files-badge" class="drawer-badge" hidden>0</span>
+            </button>
+          </div>
+          <div class="drawer-header-actions">
+            <button id="btn-drawer-refresh" type="button" class="icon-btn tiny" title="刷新 Git 与本轮文件">
+              <svg class="spin-target" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13.2 8a5.2 5.2 0 1 1-1.3-3.4"/>
+                <path d="M13.4 2.6v2.7h-2.7"/>
+              </svg>
+            </button>
+            <button id="btn-drawer-toggle" type="button" class="icon-btn tiny" title="折叠/展开底部叠层">
+              <svg id="drawer-toggle-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 6l4 4 4-4"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="drawer-body" class="drawer-body">
+          <!-- Git Tab Panel -->
+          <div id="panel-git" class="drawer-panel">
+            <div class="git-commit-box">
+              <input id="git-commit-input" type="text" class="git-commit-input" placeholder='Message (Ctrl+Enter to commit)' autocomplete="off" spellcheck="false" />
+              <button id="btn-git-commit" type="button" class="icon-btn tiny git-commit-btn" title="暂存并提交 (Ctrl+Enter)">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 8.5l3.2 3.2L13 4.8"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="git-section">
+              <button id="git-changes-toggle" type="button" class="git-sec-header">
+                <span class="git-sec-chev expanded">▾</span>
+                <span class="git-sec-title">更改</span>
+                <span id="git-changes-count" class="git-sec-count">0</span>
+              </button>
+              <div id="git-changes-list" class="git-sec-body"></div>
+            </div>
+
+            <div class="git-section">
+              <div class="git-sec-header-row">
+                <button id="git-graph-toggle" type="button" class="git-sec-header">
+                  <span class="git-sec-chev expanded">▾</span>
+                  <span class="git-sec-title">提交图</span>
+                </button>
+                <select id="git-branch-select" class="git-branch-select" title="筛选分支">
+                  <option value="__all__">所有分支</option>
+                </select>
+              </div>
+              <div id="git-graph-list" class="git-sec-body git-graph-list"></div>
+            </div>
+
+            <div class="git-footer">
+              <span id="git-branch-label" class="git-branch-label"></span>
+            </div>
+          </div>
+
+          <!-- Turn Files Tab Panel -->
+          <div id="panel-turn-files" class="drawer-panel" hidden>
+            <div class="tf-filters">
+              <button type="button" class="tf-pill active" data-tf-filter="all">全部 <span id="tf-count-all">0</span></button>
+              <button type="button" class="tf-pill" data-tf-filter="write">写入 <span id="tf-count-write">0</span></button>
+              <button type="button" class="tf-pill" data-tf-filter="edit">编辑 <span id="tf-count-edit">0</span></button>
+              <button type="button" class="tf-pill" data-tf-filter="read">读取 <span id="tf-count-read">0</span></button>
+            </div>
+            <div id="tf-list" class="tf-list"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom status strip -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <span id="watch-dot" class="watch-dot" title="实时监听状态"></span>
+        <span id="status-text" class="status-text">正在连接工作区…</span>
+      </div>
+      <div class="status-right">
+        <span id="status-hint" class="status-hint">单击预览 · 双击打开</span>
+      </div>
+    </footer>
+
+    <!-- Context menu -->
+    <div id="context-menu" class="context-menu" role="menu" hidden></div>
+
+    <!-- Inline modal for create / rename -->
+    <div id="modal-backdrop" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div id="modal-title" class="modal-title">新建文件</div>
+        <div id="modal-subtitle" class="modal-subtitle"></div>
+        <input id="modal-input" type="text" class="modal-input" autocomplete="off" spellcheck="false" />
+        <div id="modal-error" class="modal-error" hidden></div>
+        <div class="modal-footer">
+          <button id="modal-cancel" type="button" class="mini-btn">取消</button>
+          <button id="modal-confirm" type="button" class="mini-btn primary">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" hidden></div>
+  </div>
+  <script defer src="/app.js"></script>
+</body>
+</html>
