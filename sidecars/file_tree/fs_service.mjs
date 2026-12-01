@@ -422,6 +422,43 @@ export function readFilePreview({ rootPath, relPath, maxBytes = DEFAULT_PREVIEW_
   };
 }
 
+export function writeFileContent({ rootPath, relPath, content, expectedMtimeMs = null, force = false }) {
+  const { root, target } = resolveSafeChild(rootPath, relPath);
+  if (!existsSync(target)) {
+    throw Object.assign(new Error('文件不存在'), { status: 404 });
+  }
+  const st = statSync(target);
+  if (st.isDirectory()) {
+    throw Object.assign(new Error('目标是目录，无法保存'), { status: 400 });
+  }
+  const ext = extname(target).toLowerCase();
+  if (IMAGE_EXTS.has(ext) || BINARY_EXTS.has(ext)) {
+    throw Object.assign(new Error('不支持直接编辑二进制或图片文件'), { status: 400 });
+  }
+  if (typeof content !== 'string') {
+    throw Object.assign(new Error('无效的文件内容'), { status: 400 });
+  }
+  if (!force && expectedMtimeMs != null && Math.abs(st.mtimeMs - Number(expectedMtimeMs)) > 5) {
+    const err = new Error('文件已在磁盘上被外部修改，请先刷新或选择强制覆盖');
+    err.status = 409;
+    err.conflict = true;
+    throw err;
+  }
+
+  writeFileSync(target, content, 'utf-8');
+  const nextStat = statSync(target);
+  const lineCount = content ? content.split(/\r?\n/).length : 0;
+  return {
+    ok: true,
+    relPath: normalizeRelPath(relative(root, target)),
+    absPath: target,
+    uri: fsPathToUri(target),
+    size: nextStat.size,
+    mtimeMs: nextStat.mtimeMs,
+    lineCount,
+  };
+}
+
 export function readRawFile({ rootPath, relPath }) {
   const { target } = resolveSafeChild(rootPath, relPath);
   if (!existsSync(target)) {
