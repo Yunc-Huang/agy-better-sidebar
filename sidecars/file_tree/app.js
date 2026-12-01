@@ -218,23 +218,128 @@ function fileSvg(name, ext) {
     return gitFileSvg();
   }
   const e = String(ext || '').toLowerCase();
-  let accent = null;
-  if (e === '.md' || e === '.markdown') accent = '#3b82f6';
-  else if (['.js', '.mjs', '.cjs', '.jsx'].includes(e)) accent = '#eab308';
-  else if (['.ts', '.tsx'].includes(e)) accent = '#2563eb';
-  else if (e === '.json') accent = '#f59e0b';
-  else if (e === '.py') accent = '#3b82f6';
-  else if (e === '.html' || e === '.htm') accent = '#ea580c';
-  else if (e === '.css' || e === '.scss') accent = '#0ea5e9';
-  else if (e === '.pdf') accent = '#dc2626';
-  else if (e === '.doc' || e === '.docx') accent = '#2563eb';
-  else if (['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp'].includes(e)) accent = '#10b981';
 
-  const fill = accent || 'var(--ft-file)';
-  const foldOpacity = accent ? '0.35' : '0.42';
+  // Markdown: M↓ logo
+  if (e === '.md' || e === '.markdown' || e === '.mdx') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="1.8" y="3.5" width="16.4" height="13" rx="2.4" fill="#2563eb"/>
+      <path d="M4.3 13V7l2.5 3.1L9.3 7v6" stroke="#fff" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M13.7 7v5.5m0 0-1.9-1.9m1.9 1.9 1.9-1.9" stroke="#fff" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // JSON: { } curly braces
+  if (e === '.json' || e === '.jsonc') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2" y="2" width="16" height="16" rx="3.2" fill="#f59e0b" opacity="0.16"/>
+      <path d="M7.8 4.8C6.5 4.8 6 5.4 6 6.6v1.8c0 .8-.4 1.3-1.2 1.6.8.3 1.2.8 1.2 1.6v1.8c0 1.2.5 1.8 1.8 1.8" stroke="#d97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12.2 4.8c1.3 0 1.8.6 1.8 1.8v1.8c0 .8.4 1.3 1.2 1.6-.8.3-1.2.8-1.2 1.6v1.8c0 1.2-.5 1.8-1.8 1.8" stroke="#d97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // JavaScript / JSX
+  if (['.js', '.mjs', '.cjs', '.jsx'].includes(e)) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2.2" y="2.2" width="15.6" height="15.6" rx="2.8" fill="#facc15"/>
+      <path d="M9.4 9.5v4.3c0 1.2-.7 1.8-1.7 1.8-.7 0-1.2-.3-1.5-.8" stroke="#1f2937" stroke-width="1.55" stroke-linecap="round"/>
+      <path d="M15.2 10.6c-.3-.7-.9-1-1.7-1-.9 0-1.6.5-1.6 1.3 0 .8.6 1.1 1.7 1.5 1.1.3 1.7.7 1.7 1.6 0 .9-.8 1.6-1.9 1.6-1 0-1.7-.4-2.1-1.2" stroke="#1f2937" stroke-width="1.45" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // TypeScript / TSX
+  if (e === '.ts' || e === '.tsx') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2.2" y="2.2" width="15.6" height="15.6" rx="2.8" fill="#2563eb"/>
+      <path d="M5.2 9.8h4.2M7.3 9.8v5.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M14.9 10.6c-.3-.6-.9-.9-1.6-.9-.9 0-1.5.5-1.5 1.2 0 .8.6 1.1 1.6 1.4 1 .3 1.6.7 1.6 1.5 0 .9-.7 1.5-1.8 1.5-.9 0-1.6-.4-2-1.1" stroke="#fff" stroke-width="1.45" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // Python
+  if (e === '.py' || e === '.pyw') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <path d="M10 2.4c-2.6 0-2.5 1.2-2.5 1.2v1.8h5v.6H6.1S3.5 5.7 3.5 9.6c0 3.9 2.2 3.7 2.2 3.7h1.3v-1.9s-.1-2.2 2.2-2.2h3.7s2.1 0 2.1-2V4.4s.3-2-5-2Z" fill="#3b82f6"/>
+      <path d="M10 17.6c2.6 0 2.5-1.2 2.5-1.2v-1.8h-5V14h6.4s2.6.3 2.6-3.6c0-3.9-2.2-3.7-2.2-3.7H13v1.9s.1 2.2-2.2 2.2H7.1s-2.1 0-2.1 2v2.8s-.3 2 5 2Z" fill="#eab308"/>
+      <circle cx="8.1" cy="4.2" r="0.7" fill="#fff"/>
+      <circle cx="11.9" cy="15.8" r="0.7" fill="#fff"/>
+    </svg>`;
+  }
+
+  // HTML / XML / SVG code
+  if (['.html', '.htm', '.xml'].includes(e)) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2" y="2.8" width="16" height="14.4" rx="2.6" fill="#ea580c" opacity="0.16"/>
+      <path d="M7.3 6.7 3.9 10l3.4 3.3M12.7 6.7 16.1 10l-3.4 3.3M11 5.8 9 14.2" stroke="#ea580c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // CSS / SCSS / LESS
+  if (['.css', '.scss', '.less'].includes(e)) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2" y="2.8" width="16" height="14.4" rx="2.6" fill="#0ea5e9" opacity="0.16"/>
+      <path d="M6.5 7.5h7M5.5 10.2h7.5M7 12.9h6.5" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="14.5" cy="12.9" r="1.1" fill="#0284c7"/>
+    </svg>`;
+  }
+
+  // Images
+  if (['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.bmp', '.avif'].includes(e)) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2.2" y="3" width="15.6" height="14" rx="2.4" fill="#10b981" opacity="0.18" stroke="#10b981" stroke-width="1.4"/>
+      <circle cx="7" cy="7.4" r="1.4" fill="#10b981"/>
+      <path d="M3.6 15l3.7-4 2.8 2.6 2.7-3.2 3.6 4.6H3.6Z" fill="#10b981"/>
+    </svg>`;
+  }
+
+  // PDF
+  if (e === '.pdf') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <path d="M4.2 2.4A1.4 1.4 0 0 1 5.6 1h5.8l4.4 4.4v12.2a1.4 1.4 0 0 1-1.4 1.4H5.6a1.4 1.4 0 0 1-1.4-1.4V2.4Z" fill="#ef4444"/>
+      <path d="M11.4 1v3.6a.8.8 0 0 0 .8.8h3.6" fill="#fca5a5"/>
+      <text x="10" y="14.2" text-anchor="middle" fill="#fff" font-size="5.6" font-weight="700" font-family="sans-serif">PDF</text>
+    </svg>`;
+  }
+
+  // Word / Docx
+  if (e === '.doc' || e === '.docx') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <path d="M4.2 2.4A1.4 1.4 0 0 1 5.6 1h5.8l4.4 4.4v12.2a1.4 1.4 0 0 1-1.4 1.4H5.6a1.4 1.4 0 0 1-1.4-1.4V2.4Z" fill="#2563eb"/>
+      <path d="M11.4 1v3.6a.8.8 0 0 0 .8.8h3.6" fill="#93c5fd"/>
+      <path d="M6.4 9.5l1.3 5.2 1.4-4.1 1.4 4.1 1.3-5.2" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // Shell / Terminal scripts
+  if (['.sh', '.bash', '.zsh', '.ps1', '.bat', '.cmd'].includes(e)) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2" y="3" width="16" height="14" rx="2.5" fill="#334155"/>
+      <path d="M5.4 7.4 8.4 10l-3 2.6M9.8 12.6h4.6" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // YAML / TOML / Config
+  if (['.yml', '.yaml', '.toml', '.ini', '.env'].includes(e) || lower.startsWith('.env')) {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <rect x="2" y="2.8" width="16" height="14.4" rx="2.6" fill="#8b5cf6" opacity="0.16"/>
+      <circle cx="6.4" cy="7.4" r="1.2" fill="#7c3aed"/>
+      <circle cx="6.4" cy="12.6" r="1.2" fill="#7c3aed"/>
+      <path d="M9.4 7.4h5.2M9.4 12.6h5.2" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // Text files: lined page
+  if (e === '.txt' || e === '.log') {
+    return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
+      <path d="M4.5 2.4A1.4 1.4 0 0 1 5.9 1h5.7l4.2 4.2v12.4a1.4 1.4 0 0 1-1.4 1.4H5.9a1.4 1.4 0 0 1-1.4-1.4V2.4Z" fill="var(--ft-file)" opacity="0.88"/>
+      <path d="M11.6 1v3.4a.8.8 0 0 0 .8.8h3.4" fill="#fff" opacity="0.45"/>
+      <path d="M6.8 8.6h6.4M6.8 11.4h6.4M6.8 14.2h4.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/>
+    </svg>`;
+  }
+
+  // Generic fallback file
   return `<svg viewBox="0 0 20 20" width="20" height="20" fill="none">
-    <path d="M4.5 2.7A1.5 1.5 0 0 1 6 1.2h5.6L15.8 5.4v11.9a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V2.7Z" fill="${fill}" opacity="${accent ? '0.88' : '0.85'}"/>
-    <path d="M11.6 1.2v3.3a.9.9 0 0 0 .9.9h3.3L11.6 1.2Z" fill="#ffffff" opacity="${foldOpacity}"/>
+    <path d="M4.5 2.7A1.5 1.5 0 0 1 6 1.2h5.6L15.8 5.4v11.9a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V2.7Z" fill="var(--ft-file)" opacity="0.85"/>
+    <path d="M11.6 1.2v3.3a.9.9 0 0 0 .9.9h3.3L11.6 1.2Z" fill="#ffffff" opacity="0.42"/>
   </svg>`;
 }
 
