@@ -104,6 +104,8 @@
             <button id="btn-close-preview" type="button" class="icon-btn" title="关闭预览">×</button>
           </div>
           <div class="preview-actions">
+            <button id="btn-edit-file" type="button" class="mini-btn" hidden title="编辑文件内容">编辑</button>
+            <button id="btn-save-file" type="button" class="mini-btn primary" hidden title="保存文件 (Ctrl+S)">保存</button>
             <button id="btn-md-mode" type="button" class="mini-btn" hidden title="切换 Markdown 渲染/源码">源码</button>
             <button id="btn-wrap-mode" type="button" class="mini-btn" hidden title="切换自动换行">换行</button>
             <button id="btn-copy-preview" type="button" class="mini-btn" hidden title="复制内容">复制</button>
@@ -226,6 +228,7 @@
     <!-- Toast -->
     <div id="toast" class="toast" hidden></div>
   </div>
+  <script defer src="/highlighter.js"></script>
   <script defer src="/app.js"></script>
 </body>
 </html>
