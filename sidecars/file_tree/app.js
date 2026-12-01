@@ -11,6 +11,7 @@ const state = {
   showHidden: true,
   compactFolders: true,
   mdRendered: true,
+  mdWysiwyg: true,
   wrapLines: false,
   // Tree cache: Map<dirKey, entries[]> where dirKey = `${rootPath}\0${relPath}`
   dirCache: new Map(),
@@ -72,6 +73,7 @@ const els = {
   previewMeta: $('preview-meta'),
   previewBody: $('preview-body'),
   btnMdMode: $('btn-md-mode'),
+  btnMdEditMode: $('btn-md-edit-mode'),
   btnEditFile: $('btn-edit-file'),
   btnSaveFile: $('btn-save-file'),
   btnWrapMode: $('btn-wrap-mode'),
@@ -936,9 +938,15 @@ function renderPreviewHeaderOnly() {
   els.btnSaveFile.hidden = !state.isEditing;
   els.btnSaveFile.disabled = !state.editorDirty;
 
+  els.btnMdEditMode.hidden = !(state.isEditing && data.kind === 'markdown');
+  els.btnMdEditMode.textContent = state.mdWysiwyg ? '纯文本' : '所见即所得';
   els.btnMdMode.hidden = state.isEditing || data.kind !== 'markdown';
   els.btnMdMode.textContent = state.mdRendered ? '源码' : '渲染';
-  els.btnWrapMode.hidden = !(state.isEditing || data.kind === 'text' || (data.kind === 'markdown' && !state.mdRendered));
+  els.btnWrapMode.hidden = !(
+    (state.isEditing && !(data.kind === 'markdown' && state.mdWysiwyg)) ||
+    data.kind === 'text' ||
+    (data.kind === 'markdown' && !state.mdRendered)
+  );
   els.btnWrapMode.classList.toggle('active', state.wrapLines);
   els.btnCopyPreview.hidden = !(data.kind === 'text' || data.kind === 'markdown');
 }
@@ -979,6 +987,22 @@ function renderPreview() {
   }
 
   if (state.isEditing) {
+    if (data.kind === 'markdown' && state.mdWysiwyg && window.ftMdWysiwyg?.createWysiwygEditor) {
+      const initialHtml = renderMarkdownSafe(state.editorDraft, { rootPath, relPath });
+      const editor = window.ftMdWysiwyg.createWysiwygEditor({
+        initialHtml,
+        onChange: (nextMd) => {
+          state.editorDraft = nextMd;
+          state.editorDirty = state.editorDraft !== (data.content || '');
+          renderPreviewHeaderOnly();
+        },
+        onSave: () => saveCurrentFile(),
+      });
+      els.previewBody.replaceChildren(editor.element);
+      requestAnimationFrame(() => editor.focus());
+      return;
+    }
+
     const wrap = document.createElement('div');
     wrap.className = 'editor-wrap';
     const ta = document.createElement('textarea');
@@ -1083,7 +1107,7 @@ function formatInlineMd(text, ctx) {
   s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => {
     const resolved = resolveMdImageUrl(src, ctx);
-    return resolved ? `<img src="${escapeHtml(resolved)}" alt="${alt}" loading="lazy" />` : alt;
+    return resolved ? `<img src="${escapeHtml(resolved)}" data-md-src="${escapeHtml(src)}" alt="${alt}" loading="lazy" />` : alt;
   });
   s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -1194,7 +1218,7 @@ function renderMarkdownSafe(md, ctx = null) {
       const taskMatch = /^\[( |x|X)\]\s+(.*)$/.exec(ulMatch[1]);
       if (taskMatch) {
         const checked = taskMatch[1].toLowerCase() === 'x';
-        out.push(`<li class="md-task-item"><span class="md-task-box${checked ? ' checked' : ''}">${checked ? '✓' : ''}</span>${formatInlineMd(taskMatch[2], ctx)}</li>`);
+        out.push(`<li class="md-task-item"><span class="md-task-box${checked ? ' checked' : ''}" contenteditable="false">${checked ? '✓' : ''}</span>${formatInlineMd(taskMatch[2], ctx)}</li>`);
       } else {
         out.push(`<li>${formatInlineMd(ulMatch[1], ctx)}</li>`);
       }
@@ -1556,6 +1580,10 @@ function wireEvents() {
   // Preview header controls
   els.btnEditFile.addEventListener('click', toggleEditMode);
   els.btnSaveFile.addEventListener('click', () => saveCurrentFile());
+  els.btnMdEditMode.addEventListener('click', () => {
+    state.mdWysiwyg = !state.mdWysiwyg;
+    renderPreview();
+  });
 
   els.btnMdMode.addEventListener('click', () => {
     state.mdRendered = !state.mdRendered;

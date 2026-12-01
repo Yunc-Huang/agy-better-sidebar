@@ -175,6 +175,7 @@ async function main() {
   app.page('/index.html', readStatic('index.html', 'text/html; charset=utf-8'));
   app.page('/styles.css', readStatic('styles.css', 'text/css; charset=utf-8'));
   app.page('/highlighter.js', readStatic('highlighter.js', 'application/javascript; charset=utf-8'));
+  app.page('/md_wysiwyg.js', readStatic('md_wysiwyg.js', 'application/javascript; charset=utf-8'));
   app.page('/app.js', readStatic('app.js', 'application/javascript; charset=utf-8'));
 
   app.api('/api/resolve-workspace', async (data = {}) => {
