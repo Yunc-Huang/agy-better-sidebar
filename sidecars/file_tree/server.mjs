@@ -15,6 +15,7 @@ import {
   revealInExplorer,
   searchWorkspace,
   uriToFsPath,
+  writeFileContent,
 } from './fs_service.mjs';
 import {
   getGitOverview,
@@ -173,6 +174,7 @@ async function main() {
   app.page('/', readStatic('index.html', 'text/html; charset=utf-8'));
   app.page('/index.html', readStatic('index.html', 'text/html; charset=utf-8'));
   app.page('/styles.css', readStatic('styles.css', 'text/css; charset=utf-8'));
+  app.page('/highlighter.js', readStatic('highlighter.js', 'application/javascript; charset=utf-8'));
   app.page('/app.js', readStatic('app.js', 'application/javascript; charset=utf-8'));
 
   app.api('/api/resolve-workspace', async (data = {}) => {
@@ -249,6 +251,27 @@ async function main() {
       });
     } catch (err) {
       return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/save', (data = {}) => {
+    try {
+      const rootPath = data.rootPath || data.rootUri || '';
+      const result = writeFileContent({
+        rootPath,
+        relPath: data.relPath || '',
+        content: data.content,
+        expectedMtimeMs: data.expectedMtimeMs ?? null,
+        force: Boolean(data.force),
+      });
+      watchers.bump(rootPath);
+      return result;
+    } catch (err) {
+      const status = typeof err?.status === 'number' ? err.status : 500;
+      return new Response(JSON.stringify({ error: err?.message || String(err), conflict: Boolean(err?.conflict) }), {
+        status,
+        contentType: 'application/json; charset=utf-8',
+      });
     }
   }, 'POST');
 
