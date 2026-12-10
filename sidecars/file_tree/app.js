@@ -1542,6 +1542,7 @@ function applyLayout() {
   const useHorizontal = state.horizontalSplit;
   els.splitContainer.classList.toggle('is-horizontal', useHorizontal);
   els.rightCol.classList.toggle('has-preview', hasPreview);
+  els.rightCol.classList.toggle('is-drawer-collapsed', state.drawerCollapsed);
   els.splitContainer.classList.toggle('is-preview-max', Boolean(state.previewMaximized && hasPreview));
   els.splitter.hidden = !(useHorizontal || hasPreview);
   els.btnToggleLayout.classList.toggle('active', state.horizontalSplit);
@@ -1936,10 +1937,18 @@ function initDrawerSplitter() {
 
   window.addEventListener('mousemove', (e) => {
     if (!dragging) return;
-    const total = els.splitContainer.getBoundingClientRect().height;
+    const horiz = els.splitContainer.classList.contains('is-horizontal');
+    const hasPreview = !els.previewPane.hidden;
+    const total = (!horiz && !hasPreview)
+      ? els.splitContainer.getBoundingClientRect().height
+      : els.rightCol.getBoundingClientRect().height;
     const delta = startY - e.clientY;
     const next = Math.min(Math.max(startHeight + delta, 120), Math.max(180, total - 110));
-    els.bottomDrawer.style.flex = `0 0 ${Math.round(next)}px`;
+    if (!horiz && !hasPreview) {
+      els.rightCol.style.flex = `0 0 ${Math.round(next)}px`;
+    } else {
+      els.bottomDrawer.style.flex = `0 0 ${Math.round(next)}px`;
+    }
   });
 
   window.addEventListener('mouseup', () => {
@@ -1954,6 +1963,7 @@ function setDrawerCollapsed(collapsed) {
   state.drawerCollapsed = Boolean(collapsed);
   els.bottomDrawer.classList.toggle('collapsed', state.drawerCollapsed);
   els.drawerSplitter.hidden = state.drawerCollapsed;
+  applyLayout();
 }
 
 function setDrawerTab(tab) {
