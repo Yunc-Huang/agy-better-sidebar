@@ -278,8 +278,8 @@ html, body {
 }
 
 .split-container.is-horizontal > .tree-pane {
-  flex: 0 0 38%;
-  min-width: 210px;
+  flex: 0 0 34%;
+  min-width: 185px;
   max-width: 65%;
   height: 100%;
 }
@@ -367,15 +367,15 @@ html, body {
   gap: 1px;
 }
 
-/* Tree Row - modeled after the user's clean screenshot */
+/* Tree Row - compact IDE explorer density */
 .tree-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 33px;
-  padding-right: 8px;
-  border-radius: 6px;
+  gap: 5px;
+  height: 25px;
+  padding-right: 6px;
+  border-radius: 5px;
   cursor: pointer;
   user-select: none;
   border: 1px solid transparent;
@@ -413,7 +413,7 @@ html, body {
 }
 
 .indent-guide {
-  width: 18px;
+  width: 14px;
   height: 100%;
   border-right: 1px solid transparent;
 }
@@ -423,8 +423,8 @@ html, body {
 }
 
 .chevron {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -443,12 +443,17 @@ html, body {
 }
 
 .node-icon {
-  width: 21px;
-  height: 21px;
+  width: 16px;
+  height: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.node-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .tree-label {
@@ -457,7 +462,7 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 12.5px;
   letter-spacing: 0.01em;
 }
 
@@ -484,11 +489,11 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 21px;
+  height: 21px;
   padding: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: var(--ft-muted-fg);
   cursor: pointer;

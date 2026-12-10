@@ -715,13 +715,13 @@ function renderTree() {
     if (row.isDir) el.setAttribute('aria-expanded', String(Boolean(row.expanded)));
     el.title = row.relPath ? `${row.relPath}` : row.absPath;
 
-    const baseIndent = row.isSearchResult ? 8 : 6 + row.depth * 18;
+    const baseIndent = row.isSearchResult ? 6 : 4 + row.depth * 14;
     el.style.paddingLeft = `${baseIndent}px`;
 
     if (!row.isSearchResult && row.depth > 0) {
       const guides = document.createElement('div');
       guides.className = 'indent-guides';
-      guides.style.left = '6px';
+      guides.style.left = '4px';
       for (let i = 0; i < row.depth; i++) {
         const g = document.createElement('span');
         g.className = 'indent-guide';
