@@ -1577,7 +1577,7 @@ function initSplitter() {
     const rect = els.splitContainer.getBoundingClientRect();
     if (horiz) {
       const delta = e.clientX - startPos;
-      const next = Math.min(Math.max(startSize + delta, 200), rect.width - 240);
+      const next = Math.min(Math.max(startSize + delta, 140), rect.width - 240);
       els.treePane.style.flex = `0 0 ${Math.round(next)}px`;
     } else {
       const delta = startPos - e.clientY;
