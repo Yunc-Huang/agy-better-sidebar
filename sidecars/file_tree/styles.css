@@ -260,23 +260,28 @@ html, body {
   overflow: hidden;
 }
 
-.left-col {
-  flex: 1 1 0%;
-  min-height: 110px;
-  min-width: 180px;
+.right-col {
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.right-col.has-preview {
+  flex: 0 0 54%;
 }
 
 .split-container.is-horizontal {
   flex-direction: row;
 }
 
-.split-container.is-horizontal .left-col {
-  flex: 0 0 40%;
+.split-container.is-horizontal > .tree-pane {
+  flex: 0 0 38%;
   min-width: 210px;
   max-width: 65%;
+  height: 100%;
 }
 
 .split-container.is-horizontal > .splitter {
@@ -295,26 +300,43 @@ html, body {
   height: 34px;
 }
 
-.split-container.is-horizontal > .preview-pane {
+.split-container.is-horizontal > .right-col {
   flex: 1 1 0% !important;
-  min-width: 240px;
-  max-height: none;
+  min-width: 260px;
   height: 100%;
 }
 
-.split-container.is-preview-max .left-col,
-.split-container.is-preview-max > .splitter {
+.split-container.is-horizontal .preview-pane {
+  flex: 1 1 58%;
+  min-height: 140px;
+  max-height: none;
+}
+
+.split-container.is-horizontal .right-col:not(.has-preview) .bottom-drawer {
+  flex: 1 1 100% !important;
+  max-height: none !important;
+}
+
+.split-container.is-preview-max > .tree-pane,
+.split-container.is-preview-max > .splitter,
+.split-container.is-preview-max .drawer-splitter,
+.split-container.is-preview-max .bottom-drawer {
   display: none !important;
 }
 
-.split-container.is-preview-max > .preview-pane {
+.split-container.is-preview-max > .right-col {
+  flex: 1 1 100% !important;
+  height: 100% !important;
+}
+
+.split-container.is-preview-max .preview-pane {
   flex: 1 1 100% !important;
   max-height: none !important;
   height: 100% !important;
 }
 
 .tree-pane {
-  flex: 1 1 55%;
+  flex: 1 1 0%;
   min-height: 90px;
   overflow-y: auto;
   overflow-x: hidden;

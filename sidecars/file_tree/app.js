@@ -64,7 +64,7 @@ const els = {
   btnRefresh: $('btn-refresh'),
   btnToggleLayout: $('btn-toggle-layout'),
   btnPathBar: $('btn-path-bar'),
-  leftCol: $('left-col'),
+  rightCol: $('right-col'),
   manualBar: $('manual-bar'),
   manualPathInput: $('manual-path-input'),
   manualPathGo: $('manual-path-go'),
@@ -946,6 +946,7 @@ async function openPreview(rootPath, relPath) {
     const data = await apiPost('/api/preview', { rootPath, relPath });
     state.preview = { rootPath, relPath, data };
     renderPreview();
+    applyLayout();
   } catch (err) {
     els.previewMeta.textContent = '加载失败';
     els.previewBody.innerHTML = `<div class="binary-card"><div class="binary-info">${escapeHtml(err.message)}</div></div>`;
@@ -1537,17 +1538,19 @@ function updateStatus() {
 
 /* ==================== Layout & Splitter Drag ==================== */
 function applyLayout() {
-  const hasPreview = Boolean(state.preview && !els.previewPane.hidden);
-  const useHorizontal = state.horizontalSplit && hasPreview;
+  const hasPreview = !els.previewPane.hidden;
+  const useHorizontal = state.horizontalSplit;
   els.splitContainer.classList.toggle('is-horizontal', useHorizontal);
+  els.rightCol.classList.toggle('has-preview', hasPreview);
   els.splitContainer.classList.toggle('is-preview-max', Boolean(state.previewMaximized && hasPreview));
+  els.splitter.hidden = !(useHorizontal || hasPreview);
   els.btnToggleLayout.classList.toggle('active', state.horizontalSplit);
   els.btnToggleLayout.title = state.horizontalSplit ? '当前：左右分栏（点击切换上下）' : '当前：上下分栏（点击切换左右）';
   els.btnMaximizePreview.classList.toggle('active', state.previewMaximized);
   if (!useHorizontal) {
-    els.leftCol.style.flex = '';
+    els.treePane.style.flex = '';
   } else {
-    els.previewPane.style.flex = '';
+    els.rightCol.style.flex = '';
   }
 }
 
@@ -1561,8 +1564,8 @@ function initSplitter() {
     const horiz = els.splitContainer.classList.contains('is-horizontal');
     startPos = horiz ? e.clientX : e.clientY;
     startSize = horiz
-      ? els.leftCol.getBoundingClientRect().width
-      : els.previewPane.getBoundingClientRect().height;
+      ? els.treePane.getBoundingClientRect().width
+      : els.rightCol.getBoundingClientRect().height;
     els.splitter.classList.add('dragging');
     document.body.style.cursor = horiz ? 'col-resize' : 'row-resize';
     e.preventDefault();
@@ -1574,12 +1577,12 @@ function initSplitter() {
     const rect = els.splitContainer.getBoundingClientRect();
     if (horiz) {
       const delta = e.clientX - startPos;
-      const next = Math.min(Math.max(startSize + delta, 200), rect.width - 220);
-      els.leftCol.style.flex = `0 0 ${Math.round(next)}px`;
+      const next = Math.min(Math.max(startSize + delta, 200), rect.width - 240);
+      els.treePane.style.flex = `0 0 ${Math.round(next)}px`;
     } else {
       const delta = startPos - e.clientY;
-      const next = Math.min(Math.max(startSize + delta, 120), rect.height - 110);
-      els.previewPane.style.flex = `0 0 ${Math.round(next)}px`;
+      const next = Math.min(Math.max(startSize + delta, 160), rect.height - 110);
+      els.rightCol.style.flex = `0 0 ${Math.round(next)}px`;
     }
   });
 
