@@ -34,6 +34,10 @@ const state = {
   searchTimer: null,
   // Modal callback
   modalSubmit: null,
+  // Layout
+  horizontalSplit: false,
+  manualLayout: false,
+  previewMaximized: false,
   // Bottom drawer (Git + 本轮文件)
   drawerCollapsed: false,
   drawerTab: 'git', // 'git' | 'turnFiles'
@@ -58,7 +62,9 @@ const els = {
   btnToggleHidden: $('btn-toggle-hidden'),
   btnCollapseAll: $('btn-collapse-all'),
   btnRefresh: $('btn-refresh'),
+  btnToggleLayout: $('btn-toggle-layout'),
   btnPathBar: $('btn-path-bar'),
+  leftCol: $('left-col'),
   manualBar: $('manual-bar'),
   manualPathInput: $('manual-path-input'),
   manualPathGo: $('manual-path-go'),
@@ -80,6 +86,7 @@ const els = {
   btnCopyPreview: $('btn-copy-preview'),
   btnOpenTab: $('btn-open-tab'),
   btnOpenExt: $('btn-open-ext'),
+  btnMaximizePreview: $('btn-maximize-preview'),
   btnClosePreview: $('btn-close-preview'),
   watchDot: $('watch-dot'),
   statusText: $('status-text'),
@@ -926,6 +933,11 @@ async function openPreview(rootPath, relPath) {
   state.editorDraft = '';
   els.previewPane.hidden = false;
   els.splitter.hidden = false;
+  if (!state.horizontalSplit && !state.drawerCollapsed) {
+    // Free up vertical space when preview opens in stacked layout
+    setDrawerCollapsed(true);
+  }
+  applyLayout();
   els.previewName.textContent = relPath.split('/').pop() || relPath;
   els.previewMeta.textContent = '正在加载预览…';
   els.previewBody.innerHTML = '';
@@ -964,8 +976,10 @@ function closePreview(force = false) {
   state.isEditing = false;
   state.editorDirty = false;
   state.editorDraft = '';
+  state.previewMaximized = false;
   els.previewPane.hidden = true;
   els.splitter.hidden = true;
+  applyLayout();
 }
 
 async function saveCurrentFile({ force = false } = {}) {
@@ -1521,27 +1535,52 @@ function updateStatus() {
   }
 }
 
-/* ==================== Splitter Drag ==================== */
+/* ==================== Layout & Splitter Drag ==================== */
+function applyLayout() {
+  const hasPreview = Boolean(state.preview && !els.previewPane.hidden);
+  const useHorizontal = state.horizontalSplit && hasPreview;
+  els.splitContainer.classList.toggle('is-horizontal', useHorizontal);
+  els.splitContainer.classList.toggle('is-preview-max', Boolean(state.previewMaximized && hasPreview));
+  els.btnToggleLayout.classList.toggle('active', state.horizontalSplit);
+  els.btnToggleLayout.title = state.horizontalSplit ? '当前：左右分栏（点击切换上下）' : '当前：上下分栏（点击切换左右）';
+  els.btnMaximizePreview.classList.toggle('active', state.previewMaximized);
+  if (!useHorizontal) {
+    els.leftCol.style.flex = '';
+  } else {
+    els.previewPane.style.flex = '';
+  }
+}
+
 function initSplitter() {
   let dragging = false;
-  let startY = 0;
-  let startHeight = 0;
+  let startPos = 0;
+  let startSize = 0;
 
   els.splitter.addEventListener('mousedown', (e) => {
     dragging = true;
-    startY = e.clientY;
-    startHeight = els.previewPane.getBoundingClientRect().height;
+    const horiz = els.splitContainer.classList.contains('is-horizontal');
+    startPos = horiz ? e.clientX : e.clientY;
+    startSize = horiz
+      ? els.leftCol.getBoundingClientRect().width
+      : els.previewPane.getBoundingClientRect().height;
     els.splitter.classList.add('dragging');
-    document.body.style.cursor = 'row-resize';
+    document.body.style.cursor = horiz ? 'col-resize' : 'row-resize';
     e.preventDefault();
   });
 
   window.addEventListener('mousemove', (e) => {
     if (!dragging) return;
-    const total = els.splitContainer.getBoundingClientRect().height;
-    const delta = startY - e.clientY;
-    const next = Math.min(Math.max(startHeight + delta, 120), total - 110);
-    els.previewPane.style.flex = `0 0 ${Math.round(next)}px`;
+    const horiz = els.splitContainer.classList.contains('is-horizontal');
+    const rect = els.splitContainer.getBoundingClientRect();
+    if (horiz) {
+      const delta = e.clientX - startPos;
+      const next = Math.min(Math.max(startSize + delta, 200), rect.width - 220);
+      els.leftCol.style.flex = `0 0 ${Math.round(next)}px`;
+    } else {
+      const delta = startPos - e.clientY;
+      const next = Math.min(Math.max(startSize + delta, 120), rect.height - 110);
+      els.previewPane.style.flex = `0 0 ${Math.round(next)}px`;
+    }
   });
 
   window.addEventListener('mouseup', () => {
@@ -1658,6 +1697,28 @@ function wireEvents() {
   });
 
   els.btnRefresh.addEventListener('click', () => refreshExpandedDirs({ spin: true }));
+
+  els.btnToggleLayout.addEventListener('click', () => {
+    state.manualLayout = true;
+    state.horizontalSplit = !state.horizontalSplit;
+    applyLayout();
+    showToast(state.horizontalSplit ? '已切换为左右分栏（打开文件预览时生效）' : '已切换为上下分栏');
+  });
+
+  els.btnMaximizePreview.addEventListener('click', () => {
+    state.previewMaximized = !state.previewMaximized;
+    applyLayout();
+  });
+
+  window.addEventListener('resize', () => {
+    if (!state.manualLayout) {
+      const wide = window.innerWidth >= 660;
+      if (wide !== state.horizontalSplit) {
+        state.horizontalSplit = wide;
+        applyLayout();
+      }
+    }
+  });
 
   els.btnPathBar.addEventListener('click', () => {
     els.manualBar.hidden = !els.manualBar.hidden;
@@ -1807,11 +1868,13 @@ async function bootstrapWorkspaces() {
 
 async function init() {
   try {
+    state.horizontalSplit = window.innerWidth >= 660;
     wireEvents();
     wireDrawerEvents();
     initSplitter();
     initDrawerSplitter();
     initKeyboard();
+    applyLayout();
 
     // Subscribe to live host workspace switches
     if (window.sidecar?.onWorkspaceChange) {
