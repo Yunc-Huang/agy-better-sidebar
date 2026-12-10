@@ -339,7 +339,7 @@ html, body {
   max-height: none !important;
 }
 
-.right-col:not(.has-preview) > .drawer-splitter {
+.split-container.is-horizontal .right-col:not(.has-preview) > .drawer-splitter {
   display: none !important;
 }
 
