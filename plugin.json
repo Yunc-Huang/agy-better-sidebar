@@ -1,7 +1,7 @@
 {
   "name": "workspace-file-tree",
   "displayName": "工作区文件树",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "侧栏工作区文件树浏览器：支持实时监听更新、单子目录压缩、搜索过滤、内联快速预览，以及一键跳转打开文件。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

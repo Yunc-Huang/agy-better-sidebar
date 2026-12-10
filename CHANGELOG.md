@@ -2,6 +2,15 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 语义化版本规范与 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 提交规范。
 
+## [1.2.1] - 2026-12-10
+
+修复 `1.2.0` 在上下分栏模式下的高度计算与拖拽交互缺陷。
+
+### 修复 (Fixed)
+
+- **修复上下分栏百分比高度异常与空白间隙**：未打开文件预览时，由 `.right-col` 直接承担 `36%` 高度并使 `.bottom-drawer` 弹性填满，解决嵌套百分比循环计算导致的目录树被挤压、Git 面板截断及底部出现空白间隙的问题。
+- **修复上下分栏 Git 面板无法拖拽**：将隐藏 `.drawer-splitter` 的规则限定在左右分栏（`.is-horizontal`）无预览状态下，恢复上下分栏中 Git/本轮文件面板的自由上下拖拽。
+
 ## [1.2.0] - 2026-12-10
 
 大幅优化侧栏空间利用率与多面板排版体验，新增左右分栏、全屏预览与紧凑目录树视图。
