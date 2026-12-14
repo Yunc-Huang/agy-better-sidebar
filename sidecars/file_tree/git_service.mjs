@@ -208,3 +208,79 @@ export async function gitCommitFiles({ rootPath, hash }) {
   }
   return { hash: cleanHash, files };
 }
+
+export async function gitCommitFileDiff({ rootPath, hash, relPath }) {
+  const cleanHash = String(hash || '').trim();
+  if (!/^[0-9a-f]{4,40}$/i.test(cleanHash)) {
+    throw Object.assign(new Error('无效的提交哈希'), { status: 400 });
+  }
+  const cleanRel = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!cleanRel) {
+    throw Object.assign(new Error('缺少文件路径'), { status: 400 });
+  }
+  const { root } = resolveSafeChild(rootPath, cleanRel);
+  const raw = await runGit(root, [
+    'diff-tree',
+    '--root',
+    '-p',
+    '--no-color',
+    '-U3',
+    cleanHash,
+    '--',
+    cleanRel,
+  ]);
+
+  const rawLines = raw.split(/\r?\n/);
+  const lines = [];
+  let added = 0;
+  let removed = 0;
+  let oldLn = 0;
+  let newLn = 0;
+  let inPatch = false;
+  let isBinary = false;
+  const MAX_LINES = 800;
+
+  for (const line of rawLines) {
+    if (/^Binary files .* differ$/i.test(line) || /^GIT binary patch$/i.test(line)) {
+      isBinary = true;
+      break;
+    }
+    if (line.startsWith('@@ ')) {
+      inPatch = true;
+      const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(line);
+      if (m) {
+        oldLn = Number(m[1]);
+        newLn = Number(m[2]);
+      }
+      if (lines.length < MAX_LINES) {
+        lines.push({ type: 'hunk', text: line, oldLn: '', newLn: '' });
+      }
+      continue;
+    }
+    if (!inPatch) continue;
+    if (lines.length >= MAX_LINES) continue;
+
+    if (line.startsWith('+')) {
+      added++;
+      lines.push({ type: 'add', text: line.slice(1), oldLn: '', newLn: newLn++ });
+    } else if (line.startsWith('-')) {
+      removed++;
+      lines.push({ type: 'del', text: line.slice(1), oldLn: oldLn++, newLn: '' });
+    } else if (line.startsWith('\\')) {
+      lines.push({ type: 'meta', text: line, oldLn: '', newLn: '' });
+    } else {
+      const content = line.startsWith(' ') ? line.slice(1) : line;
+      lines.push({ type: 'ctx', text: content, oldLn: oldLn++, newLn: newLn++ });
+    }
+  }
+
+  return {
+    hash: cleanHash,
+    relPath: cleanRel,
+    isBinary,
+    added,
+    removed,
+    truncated: rawLines.length > MAX_LINES && lines.length >= MAX_LINES,
+    lines,
+  };
+}

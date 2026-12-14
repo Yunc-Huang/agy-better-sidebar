@@ -20,6 +20,7 @@ import {
 import {
   getGitOverview,
   gitCommit,
+  gitCommitFileDiff,
   gitCommitFiles,
   gitStageFile,
   gitUnstageFile,
@@ -421,6 +422,18 @@ async function main() {
       return await gitCommitFiles({
         rootPath: data.rootPath || data.rootUri || '',
         hash: data.hash || '',
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/commit-diff', async (data = {}) => {
+    try {
+      return await gitCommitFileDiff({
+        rootPath: data.rootPath || data.rootUri || '',
+        hash: data.hash || '',
+        relPath: data.relPath || data.path || '',
       });
     } catch (err) {
       return jsonError(err);

@@ -46,7 +46,9 @@ const state = {
   gitBranchFilter: '__all__',
   gitData: null,
   expandedCommitHash: '',
+  expandedCommitFileKey: '',
   commitFilesCache: new Map(),
+  commitDiffCache: new Map(),
   tfFilter: 'all',
   turnFilesData: null,
 };
@@ -2147,16 +2149,44 @@ function renderGit() {
           box.innerHTML = '<div class="drawer-empty" style="padding:4px">无文件变更详情</div>';
         } else {
           for (const f of files) {
+            const diffKey = `${c.hash}\0${f.path}`;
+            const isDiffOpen = state.expandedCommitFileKey === diffKey;
             const fRow = document.createElement('div');
-            fRow.className = 'git-change-row';
+            fRow.className = `git-change-row${isDiffOpen ? ' active-diff' : ''}`;
+            fRow.title = '单击在 Git 栏查看 Diff · 双击打开文件';
             fRow.innerHTML = `
               <span class="git-change-name">${escapeHtml(f.name)}</span>
               <span class="git-change-dir">${escapeHtml(f.path)}</span>
               <span class="git-status-badge git-status-${escapeHtml(f.code)}">${escapeHtml(f.code)}</span>
             `;
-            fRow.addEventListener('click', () => openPreview(d.rootPath, f.path));
+            fRow.addEventListener('click', async () => {
+              if (state.expandedCommitFileKey === diffKey) {
+                state.expandedCommitFileKey = '';
+                renderGit();
+                return;
+              }
+              state.expandedCommitFileKey = diffKey;
+              if (!state.commitDiffCache.has(diffKey)) {
+                renderGit();
+                try {
+                  const diffRes = await apiPost('/api/git/commit-diff', {
+                    rootPath: d.rootPath,
+                    hash: c.hash,
+                    relPath: f.path,
+                  });
+                  state.commitDiffCache.set(diffKey, diffRes);
+                } catch (err) {
+                  state.commitDiffCache.set(diffKey, { error: err.message });
+                }
+              }
+              renderGit();
+            });
             fRow.addEventListener('dblclick', () => openInAntigravity(f.uri, f.name));
             box.appendChild(fRow);
+
+            if (isDiffOpen) {
+              box.appendChild(buildInlineDiffElement(d.rootPath, f, state.commitDiffCache.get(diffKey)));
+            }
           }
         }
         frag.appendChild(box);
@@ -2164,6 +2194,131 @@ function renderGit() {
     }
     els.gitGraphList.replaceChildren(frag);
   }
+}
+
+function buildInlineDiffElement(rootPath, file, diffData) {
+  const wrap = document.createElement('div');
+  wrap.className = 'git-inline-diff';
+
+  const head = document.createElement('div');
+  head.className = 'git-diff-head';
+
+  const stats = document.createElement('span');
+  stats.className = 'git-diff-stats';
+  if (!diffData) {
+    stats.textContent = '正在加载 Diff…';
+  } else if (diffData.error) {
+    stats.textContent = '加载失败';
+  } else if (diffData.isBinary) {
+    stats.textContent = '二进制文件';
+  } else {
+    stats.innerHTML = `<span class="git-stat-add">+${diffData.added || 0}</span><span class="git-stat-del">−${diffData.removed || 0}</span>`;
+  }
+  head.appendChild(stats);
+
+  const acts = document.createElement('span');
+  acts.className = 'git-diff-actions';
+  if (file.code !== 'D') {
+    const previewBtn = document.createElement('button');
+    previewBtn.type = 'button';
+    previewBtn.className = 'git-diff-mini-btn';
+    previewBtn.textContent = '预览全文';
+    previewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPreview(rootPath, file.path);
+    });
+    acts.appendChild(previewBtn);
+  }
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'git-diff-mini-btn';
+  closeBtn.textContent = '收起';
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.expandedCommitFileKey = '';
+    renderGit();
+  });
+  acts.appendChild(closeBtn);
+  head.appendChild(acts);
+  wrap.appendChild(head);
+
+  if (!diffData) {
+    return wrap;
+  }
+  if (diffData.error) {
+    const msg = document.createElement('div');
+    msg.className = 'drawer-empty';
+    msg.textContent = diffData.error;
+    wrap.appendChild(msg);
+    return wrap;
+  }
+  if (diffData.isBinary) {
+    const msg = document.createElement('div');
+    msg.className = 'drawer-empty';
+    msg.textContent = '该文件为二进制格式，无法展示文本 Diff';
+    wrap.appendChild(msg);
+    return wrap;
+  }
+  const lines = diffData.lines || [];
+  if (lines.length === 0) {
+    const msg = document.createElement('div');
+    msg.className = 'drawer-empty';
+    msg.textContent = '无文本内容差异';
+    wrap.appendChild(msg);
+    return wrap;
+  }
+
+  const scroll = document.createElement('div');
+  scroll.className = 'git-diff-scroll';
+  const table = document.createElement('table');
+  table.className = 'git-diff-table';
+  const tbody = document.createElement('tbody');
+  const frag = document.createDocumentFragment();
+
+  for (const ln of lines) {
+    const tr = document.createElement('tr');
+    tr.className = `git-diff-row ${ln.type}`;
+    if (ln.type === 'hunk') {
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.className = 'git-diff-code';
+      td.textContent = ln.text;
+      tr.appendChild(td);
+    } else {
+      const tdOld = document.createElement('td');
+      tdOld.className = 'git-diff-ln';
+      tdOld.textContent = ln.oldLn === '' ? '' : String(ln.oldLn);
+
+      const tdNew = document.createElement('td');
+      tdNew.className = 'git-diff-ln';
+      tdNew.textContent = ln.newLn === '' ? '' : String(ln.newLn);
+
+      const tdSign = document.createElement('td');
+      tdSign.className = 'git-diff-sign';
+      tdSign.textContent = ln.type === 'add' ? '+' : ln.type === 'del' ? '−' : ' ';
+
+      const tdCode = document.createElement('td');
+      tdCode.className = 'git-diff-code';
+      tdCode.textContent = ln.text || ' ';
+
+      tr.appendChild(tdOld);
+      tr.appendChild(tdNew);
+      tr.appendChild(tdSign);
+      tr.appendChild(tdCode);
+    }
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+  table.appendChild(tbody);
+  scroll.appendChild(table);
+  if (diffData.truncated) {
+    const note = document.createElement('div');
+    note.className = 'drawer-empty';
+    note.textContent = 'Diff 较长，已截断显示前 800 行';
+    scroll.appendChild(note);
+  }
+  wrap.appendChild(scroll);
+  return wrap;
 }
 
 async function submitGitCommit() {

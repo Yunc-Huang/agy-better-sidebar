@@ -1454,6 +1454,127 @@ html, body {
   gap: 2px;
 }
 
+.git-change-row.active-diff {
+  background: var(--ft-selected);
+}
+
+.git-inline-diff {
+  margin: 3px 0 6px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--ft-border);
+  background: var(--ft-bg);
+  overflow: hidden;
+}
+
+.git-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--ft-surface);
+  border-bottom: 1px solid var(--ft-border);
+  font-size: 11px;
+}
+
+.git-diff-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ft-mono);
+  font-weight: 600;
+}
+
+.git-stat-add { color: #16a34a; }
+.git-stat-del { color: #dc2626; }
+
+.git-diff-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.git-diff-mini-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--ft-border);
+  background: var(--ft-bg);
+  color: var(--ft-fg);
+  font-size: 11px;
+  font-family: var(--ft-font);
+  cursor: pointer;
+}
+
+.git-diff-mini-btn:hover {
+  background: var(--ft-hover);
+}
+
+.git-diff-scroll {
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--ft-mono);
+  font-size: 11.5px;
+  line-height: 1.48;
+}
+
+.git-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.git-diff-row td {
+  padding: 0 6px;
+  vertical-align: top;
+}
+
+.git-diff-ln {
+  width: 1%;
+  min-width: 26px;
+  text-align: right;
+  color: var(--ft-muted-fg);
+  opacity: 0.6;
+  user-select: none;
+}
+
+.git-diff-sign {
+  width: 12px;
+  text-align: center;
+  user-select: none;
+  font-weight: 700;
+}
+
+.git-diff-code {
+  white-space: pre;
+  padding-right: 10px !important;
+}
+
+.git-diff-row.hunk {
+  background: color-mix(in srgb, #3b82f6 10%, transparent);
+  color: #3b82f6;
+}
+
+.git-diff-row.add {
+  background: color-mix(in srgb, #22c55e 14%, transparent);
+}
+
+.git-diff-row.add .git-diff-sign {
+  color: #16a34a;
+}
+
+.git-diff-row.del {
+  background: color-mix(in srgb, #ef4444 14%, transparent);
+}
+
+.git-diff-row.del .git-diff-sign {
+  color: #dc2626;
+}
+
+.git-diff-row.meta {
+  color: var(--ft-muted-fg);
+  font-style: italic;
+}
+
 .git-footer {
   margin-top: auto;
   padding-top: 4px;
