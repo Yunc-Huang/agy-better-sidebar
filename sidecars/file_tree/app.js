@@ -1992,24 +1992,34 @@ async function refreshDrawerData({ spin = false } = {}) {
 
 async function refreshGit() {
   const root = state.roots[0];
-  if (!root) {
-    state.gitData = null;
-    renderGit();
+  let nextData = null;
+  if (root) {
+    try {
+      nextData = await apiPost('/api/git/overview', {
+        rootPath: root.path,
+        branch: state.gitBranchFilter,
+        limit: 60,
+      });
+    } catch (err) {
+      nextData = { isGitRepo: false, error: err.message };
+    }
+  }
+  const nextJson = JSON.stringify(nextData);
+  if (nextJson === state._lastGitDataJson && els.gitGraphList.dataset.rendered === '1') {
     return;
   }
-  try {
-    state.gitData = await apiPost('/api/git/overview', {
-      rootPath: root.path,
-      branch: state.gitBranchFilter,
-      limit: 60,
-    });
-  } catch (err) {
-    state.gitData = { isGitRepo: false, error: err.message };
-  }
+  state._lastGitDataJson = nextJson;
+  state.gitData = nextData;
   renderGit();
 }
 
 function renderGit() {
+  const panelScrollTop = els.panelGit.scrollTop;
+  const prevDiffScroll = els.gitGraphList.querySelector('.git-diff-scroll');
+  const prevDiffKey = state.expandedCommitFileKey;
+  const prevDiffScrollTop = prevDiffScroll ? prevDiffScroll.scrollTop : 0;
+  const prevDiffScrollLeft = prevDiffScroll ? prevDiffScroll.scrollLeft : 0;
+
   const d = state.gitData;
   if (!d || !d.isGitRepo) {
     els.gitChangesBadge.hidden = true;
@@ -2019,6 +2029,7 @@ function renderGit() {
     els.btnGitCommit.disabled = true;
     els.gitChangesList.innerHTML = `<div class="drawer-empty">${state.roots.length ? '当前工作区未初始化 Git 仓库' : '未绑定工作区'}</div>`;
     els.gitGraphList.innerHTML = '';
+    els.gitGraphList.dataset.rendered = '1';
     els.gitBranchLabel.textContent = '';
     return;
   }
@@ -2194,6 +2205,15 @@ function renderGit() {
     }
     els.gitGraphList.replaceChildren(frag);
   }
+  els.gitGraphList.dataset.rendered = '1';
+  if (prevDiffKey && state.expandedCommitFileKey === prevDiffKey) {
+    const nextDiffScroll = els.gitGraphList.querySelector('.git-diff-scroll');
+    if (nextDiffScroll) {
+      nextDiffScroll.scrollTop = prevDiffScrollTop;
+      nextDiffScroll.scrollLeft = prevDiffScrollLeft;
+    }
+  }
+  els.panelGit.scrollTop = panelScrollTop;
 }
 
 function buildInlineDiffElement(rootPath, file, diffData) {
