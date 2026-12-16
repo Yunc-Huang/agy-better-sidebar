@@ -1,12 +1,12 @@
 {
-  "name": "workspace-file-tree",
-  "displayName": "工作区文件树",
+  "name": "agy-better-sidebar",
+  "displayName": "agy-better-sidebar",
   "version": "1.2.1",
-  "description": "侧栏工作区文件树浏览器：支持实时监听更新、单子目录压缩、搜索过滤、内联快速预览，以及一键跳转打开文件。",
+  "description": "Antigravity 增强侧栏插件：集工作区文件树、多语言高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪于一体。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "帮我打开侧栏的工作区文件树查看当前项目结构",
-    "排查一下工作区文件树里哪些大文件或临时目录可以清理",
-    "结合当前工作区文件树帮我梳理这个项目的目录分工"
+    "帮我打开侧栏的 agy-better-sidebar 查看当前项目结构与 Git 状态",
+    "排查一下工作区里哪些大文件或临时目录可以清理",
+    "结合当前项目文件树帮我梳理这个项目的目录分工"
   ]
 }

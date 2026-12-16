@@ -3,17 +3,17 @@
   "args": [
     "server.mjs"
   ],
-  "display_name": "工作区文件树",
-  "description": "实时查看当前工作区目录树，支持展开折叠、单子目录压缩、实时更新、搜索过滤、快速预览及跳转打开文件。",
+  "display_name": "agy-better-sidebar",
+  "description": "Antigravity 增强侧栏工作台：支持工作区文件树、实时更新、多语言代码高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪。",
   "has_web_ui": true,
   "restart_policy": "always",
   "ui_config": {
-    "display_name": "工作区文件树",
+    "display_name": "agy-better-sidebar",
     "views": [
       {
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
         "path": "/",
-        "title": "文件树"
+        "title": "agy-better-sidebar"
       }
     ]
   }

@@ -43,12 +43,12 @@ function installEpipeGuard() {
   }
   process.on('uncaughtException', (err) => {
     if (isEpipe(err)) return;
-    try { console.error('[workspace-file-tree] uncaughtException:', err); } catch {}
+    try { console.error('[agy-better-sidebar] uncaughtException:', err); } catch {}
     process.exit(1);
   });
   process.on('unhandledRejection', (err) => {
     if (isEpipe(err)) return;
-    try { console.error('[workspace-file-tree] unhandledRejection:', err); } catch {}
+    try { console.error('[agy-better-sidebar] unhandledRejection:', err); } catch {}
   });
 }
 
@@ -480,6 +480,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[workspace-file-tree] startup failed:', err);
+  console.error('[agy-better-sidebar] startup failed:', err);
   process.exit(1);
 });
