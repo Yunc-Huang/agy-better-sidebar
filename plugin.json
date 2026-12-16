@@ -1,7 +1,7 @@
 {
   "name": "agy-better-sidebar",
   "displayName": "文件工作台",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Antigravity 增强侧栏插件：集工作区文件树、多语言高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪于一体。",
   "logo": "assets/logo.svg",
   "license": "MIT",

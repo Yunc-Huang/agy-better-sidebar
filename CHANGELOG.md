@@ -2,6 +2,16 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 语义化版本规范与 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 提交规范。
 
+## [1.3.1] - 2026-12-16
+
+新增 GitHub Actions 自动发布工作流：推送版本标签后自动打包 zip 并创建 GitHub Release。
+
+### 新增 (Added)
+
+- **GitHub Actions 自动发布**：新增 `.github/workflows/release.yml`，推送 `v*` 标签后自动打包 `workspace-file-tree-<tag>.zip` 并创建 GitHub Release。
+- **安装脚本**：补入 `install.ps1` 与 `install.sh`。
+- **安装说明**：`STARTUP.md` 改为引导从 GitHub Releases 下载发布包。
+
 ## [1.3.0] - 2026-12-16
 
 新增 Git 提交文件内联 Diff 查看，并将插件更名为 `agy-better-sidebar`（中文展示名「文件工作台」）。
