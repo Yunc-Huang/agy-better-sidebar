@@ -4,7 +4,7 @@ Antigravity 增强侧栏（Auxiliary Pane）插件，集工作区文件树浏览
 
 > **致谢与参考**：本插件的许多功能设计与交互形态参考了 [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar)，在此向原作者致谢。
 
-> 安装与使用说明见 [STARTUP.md](STARTUP.md)。
+> 安装与使用说明见 [STARTUP.md](STARTUP.md)，发布包见 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases)。
 
 ## 功能特性
 

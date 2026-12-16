@@ -1,4 +1,4 @@
-# 文件工作台 (agy-better-sidebar v1.3.0) 安装说明
+# 文件工作台 (agy-better-sidebar v1.3.1) 安装说明
 
 本插件为 Antigravity 侧栏（Auxiliary Pane）插件，**零第三方依赖**，开箱即用。
 
@@ -14,9 +14,11 @@
 
 ## 安装步骤（二选一）
 
+> 发布包由 GitHub Actions 在推送 `v*` 标签后自动构建，并发布到 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases)。
+
 ### 方式一：一键脚本安装（推荐）
 
-1. 将压缩包 `workspace-file-tree-v1.3.0.zip` 解压到任意临时目录。
+1. 前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本压缩包（如 `workspace-file-tree-v1.3.1.zip`）并解压到任意临时目录。
 2. 根据你的系统运行对应安装脚本：
    - **Windows (PowerShell)**：右键 `install.ps1` →「使用 PowerShell 运行」，或在终端执行：
      ```powershell
