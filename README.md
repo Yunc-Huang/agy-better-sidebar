@@ -1,4 +1,4 @@
-# agy-better-sidebar
+# 文件工作台 (agy-better-sidebar)
 
 Antigravity 增强侧栏（Auxiliary Pane）插件，集工作区文件树浏览、多语言高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪于一体。
 
