@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build release zip
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          mkdir -p dist/workspace-file-tree
+          git archive --format=tar HEAD | tar -x -C dist/workspace-file-tree
+          rm -rf dist/workspace-file-tree/.github
+          rm -f dist/workspace-file-tree/STARTUP.md
+          cp install.ps1 install.sh STARTUP.md dist/
+          (cd dist && zip -r "../workspace-file-tree-${VERSION}.zip" workspace-file-tree install.ps1 install.sh STARTUP.md)
+          unzip -l "../workspace-file-tree-${VERSION}.zip"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" "workspace-file-tree-${GITHUB_REF_NAME}.zip" \
+            --verify-tag \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
