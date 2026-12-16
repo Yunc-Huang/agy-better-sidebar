@@ -2,7 +2,7 @@
 
 Antigravity 增强侧栏（Auxiliary Pane）插件，集工作区文件树浏览、多语言高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪于一体。
 
-> **致谢与灵感来源**：本插件的设计与功能形态受到 [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) 的启发，在此向原作者致谢。
+> **致谢与参考**：本插件的许多功能设计与交互形态参考了 [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar)，在此向原作者致谢。
 
 ## 功能特性
 
