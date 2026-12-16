@@ -11,6 +11,7 @@
 - **Git 提交文件内联 Diff**：点击提交图中的提交文件，即可在 Git 栏内联查看该文件的代码 Diff，含行号、增删统计与二进制文件提示。
 - **插件更名**：插件名改为 `agy-better-sidebar`，中文展示名与侧栏标题统一为「文件工作台」，并补充 README 致谢声明。
 - **本地数据忽略规则**：补充 `.gitignore`，防止 `sidecar_data/`、`recent_workspaces.json`、`*.db` 等本地运行数据被误提交。
+- **MIT 许可证**：新增 `LICENSE` 文件，项目采用 MIT 许可证。
 
 ### 修复 (Fixed)
 

@@ -4,6 +4,7 @@
   "version": "1.3.0",
   "description": "Antigravity 增强侧栏插件：集工作区文件树、多语言高亮预览、Markdown 所见即所得编辑、Git 提交图与内联 Diff、本轮文件追踪于一体。",
   "logo": "assets/logo.svg",
+  "license": "MIT",
   "suggestedPrompts": [
     "帮我打开侧栏的文件工作台查看当前项目结构与 Git 状态",
     "排查一下工作区里哪些大文件或临时目录可以清理",
