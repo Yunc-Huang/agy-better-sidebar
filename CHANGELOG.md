@@ -12,6 +12,10 @@
 - **安装脚本**：补入 `install.ps1` 与 `install.sh`。
 - **安装说明**：`STARTUP.md` 改为引导从 GitHub Releases 下载发布包。
 
+### 修复 (Fixed)
+
+- 修复 Release 工作流中 `unzip -l` 的 zip 路径错误，使自动打包可正常完成。
+
 ## [1.3.0] - 2026-12-16
 
 新增 Git 提交文件内联 Diff 查看，并将插件更名为 `agy-better-sidebar`（中文展示名「文件工作台」）。
