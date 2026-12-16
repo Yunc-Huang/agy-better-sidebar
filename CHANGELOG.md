@@ -12,6 +12,7 @@
 - **插件更名**：插件名改为 `agy-better-sidebar`，中文展示名与侧栏标题统一为「文件工作台」，并补充 README 致谢声明。
 - **本地数据忽略规则**：补充 `.gitignore`，防止 `sidecar_data/`、`recent_workspaces.json`、`*.db` 等本地运行数据被误提交。
 - **MIT 许可证**：新增 `LICENSE` 文件，项目采用 MIT 许可证。
+- **安装使用说明**：新增 `STARTUP.md`，包含环境要求、安装步骤与常见问题排查。
 
 ### 修复 (Fixed)
 
