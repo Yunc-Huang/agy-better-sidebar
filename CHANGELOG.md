@@ -2,6 +2,20 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 语义化版本规范与 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 提交规范。
 
+## [1.3.0] - 2026-12-16
+
+新增 Git 提交文件内联 Diff 查看，并将插件更名为 `agy-better-sidebar`（中文展示名「文件工作台」）。
+
+### 新增 (Added)
+
+- **Git 提交文件内联 Diff**：点击提交图中的提交文件，即可在 Git 栏内联查看该文件的代码 Diff，含行号、增删统计与二进制文件提示。
+- **插件更名**：插件名改为 `agy-better-sidebar`，中文展示名与侧栏标题统一为「文件工作台」，并补充 README 致谢声明。
+- **本地数据忽略规则**：补充 `.gitignore`，防止 `sidecar_data/`、`recent_workspaces.json`、`*.db` 等本地运行数据被误提交。
+
+### 修复 (Fixed)
+
+- **修复 Diff 视图滚动重置**：修复 Git 面板内联 Diff 滚动查看时被刷新重置回顶部的问题。
+
 ## [1.2.1] - 2026-12-10
 
 修复 `1.2.0` 在上下分栏模式下的高度计算与拖拽交互缺陷。
