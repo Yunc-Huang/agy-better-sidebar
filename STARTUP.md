@@ -1,4 +1,4 @@
-# 文件工作台 (agy-better-sidebar v1.3.1) 安装说明
+# agy-better-sidebar (v1.3.1) 安装说明
 
 本插件为 Antigravity 侧栏（Auxiliary Pane）插件，**零第三方依赖**，开箱即用。
 
@@ -42,8 +42,8 @@
 ## 启用与使用
 
 1. 打开 **Antigravity**（若安装前已打开，建议重启一次以确保 Sidecar 进程正常拉起）。
-2. 进入左侧栏 **Customizations / 插件管理**，找到 **「文件工作台」** 并确认开关处于开启状态。
-3. 在对话右侧栏点击右上角 **`＋` → `插件` → `文件工作台`** 即可打开面板：
+2. 进入左侧栏 **Customizations / 插件管理**，找到 **agy-better-sidebar** 并确认开关处于开启状态。
+3. 在对话右侧栏点击右上角 **`＋` → `插件` → `agy-better-sidebar`** 即可打开面板：
    - **单击文件**：底部内联预览（支持多语言代码高亮、Markdown 渲染与图片预览）。
    - **点击「编辑」**：支持文本/代码在线编辑与 **Markdown 所见即所得编辑**（`Ctrl+S` 保存）。
    - **双击文件 / 点「打开文件」**：直接跳转到 Antigravity 原生侧栏文件标签。
@@ -54,5 +54,5 @@
 ## 常见问题排查
 
 - **提示 `node` 未找到或「本轮文件」无数据**：在终端执行 `node -v` 确认版本为 `v22.5+` 或 `v24+` 并已加入系统 `PATH`。
-- **菜单里看不到「文件工作台」**：检查 `%USERPROFILE%\.gemini\config\plugins\workspace-file-tree\plugin.json` 路径是否正确（避免套了两层 `workspace-file-tree`），并重启 Antigravity。
+- **菜单里看不到 agy-better-sidebar**：检查 `%USERPROFILE%\.gemini\config\plugins\workspace-file-tree\plugin.json` 路径是否正确（避免套了两层 `workspace-file-tree`），并重启 Antigravity。
 - **查看运行日志**：Sidecar 日志位于 `~/.gemini/antigravity/sidecar_data/workspace-file-tree/file_tree/logs/sidecar.log`。

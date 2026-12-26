@@ -23,4 +23,4 @@ cp -R "$SRC_DIR" "$DST_DIR"
 
 echo ""
 echo "安装成功！插件已安装到: $DST_DIR"
-echo "请打开或重启 Antigravity，在「插件」中确认开启「文件工作台」，即可从右侧栏 + -> 插件 -> 文件工作台 打开。"
+echo "请打开或重启 Antigravity，在「插件」中确认开启 agy-better-sidebar，即可从右侧栏 + -> 插件 -> agy-better-sidebar 打开。"

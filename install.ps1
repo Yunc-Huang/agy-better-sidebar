@@ -23,4 +23,4 @@ if (Test-Path $dstDir) {
 
 Copy-Item -LiteralPath $srcDir -Destination $dstDir -Recurse -Force
 Write-Host "`n安装成功！插件已安装到: $dstDir" -ForegroundColor Green
-Write-Host "请打开或重启 Antigravity，在「插件」中确认开启「文件工作台」，即可从右侧栏 + -> 插件 -> 文件工作台 打开。" -ForegroundColor Green
+Write-Host "请打开或重启 Antigravity，在「插件」中确认开启 agy-better-sidebar，即可从右侧栏 + -> 插件 -> agy-better-sidebar 打开。" -ForegroundColor Green
