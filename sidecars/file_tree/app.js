@@ -1908,12 +1908,10 @@ function wireEvents() {
 
   els.btnToggleLayout.addEventListener('click', () => {
     const nextHorizontal = !state.horizontalSplit;
-    state.layoutMode = nextHorizontal ? 'horizontal' : 'vertical';
+    state.manualLayout = true;
     state.horizontalSplit = nextHorizontal;
-    saveSettings();
-    syncSettingsControls();
     applyLayout();
-    showToast(nextHorizontal ? '已切换为左右分栏' : '已切换为上下分栏');
+    showToast(nextHorizontal ? '已临时切换为左右分栏' : '已临时切换为上下分栏');
   });
 
   els.btnSettings.addEventListener('click', openSettings);
@@ -1942,6 +1940,7 @@ function wireEvents() {
 
   els.settingLayoutMode.addEventListener('change', () => {
     state.layoutMode = els.settingLayoutMode.value;
+    state.manualLayout = false;
     state.horizontalSplit = resolveHorizontalSplit();
     saveSettings();
     applyLayout();
@@ -1973,7 +1972,7 @@ function wireEvents() {
   });
 
   window.addEventListener('resize', () => {
-    if (state.layoutMode === 'auto') {
+    if (state.layoutMode === 'auto' && !state.manualLayout) {
       const wide = resolveHorizontalSplit();
       if (wide !== state.horizontalSplit) {
         state.horizontalSplit = wide;
