@@ -2331,6 +2331,20 @@ async function loadWorkingDiff(rootPath, item) {
   }
 }
 
+function renderGitRowStatsHtml(item) {
+  if (!item?.hasStat) return '';
+  if (item.isBinary) {
+    return '<span class="git-row-stats"><span class="git-stat-bin">bin</span></span>';
+  }
+  const add = Number(item.added) || 0;
+  const del = Number(item.removed) || 0;
+  if (add === 0 && del === 0) return '';
+  const parts = [];
+  if (add > 0) parts.push(`<span class="git-stat-add">+${add}</span>`);
+  if (del > 0) parts.push(`<span class="git-stat-del">−${del}</span>`);
+  return `<span class="git-row-stats">${parts.join('')}</span>`;
+}
+
 function renderGit() {
   const panelScrollTop = els.panelGit.scrollTop;
   const prevDiffScroll = els.gitGraphList.querySelector('.git-diff-scroll');
@@ -2391,6 +2405,7 @@ function renderGit() {
         <span class="git-change-name">${escapeHtml(item.name)}</span>
         <span class="git-change-dir">${escapeHtml(item.dir)}</span>
         <span class="git-change-actions"></span>
+        ${renderGitRowStatsHtml(item)}
         <span class="git-status-badge git-status-${escapeHtml(item.code)}">${escapeHtml(item.code)}</span>
       `;
       const actWrap = row.querySelector('.git-change-actions');
@@ -2507,6 +2522,7 @@ function renderGit() {
             fRow.innerHTML = `
               <span class="git-change-name">${escapeHtml(f.name)}</span>
               <span class="git-change-dir">${escapeHtml(f.path)}</span>
+              ${renderGitRowStatsHtml(f)}
               <span class="git-status-badge git-status-${escapeHtml(f.code)}">${escapeHtml(f.code)}</span>
             `;
             fRow.addEventListener('click', async () => {

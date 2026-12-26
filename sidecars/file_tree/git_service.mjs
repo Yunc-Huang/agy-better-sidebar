@@ -75,6 +75,41 @@ function parseRefNames(refsRaw) {
     .filter((r) => r.name !== 'HEAD');
 }
 
+function parseNumstat(raw) {
+  const map = new Map();
+  if (!raw) return map;
+  for (const line of String(raw).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split('\t');
+    if (parts.length < 3) continue;
+    const addStr = parts[0].trim();
+    const delStr = parts[1].trim();
+    const rawPath = parts.slice(2).join('\t').trim().replace(/\\/g, '/');
+    const isBinary = addStr === '-' || delStr === '-';
+    const stat = {
+      added: isBinary ? 0 : (Number(addStr) || 0),
+      removed: isBinary ? 0 : (Number(delStr) || 0),
+      isBinary,
+    };
+    map.set(rawPath, stat);
+  }
+  return map;
+}
+
+function getUntrackedFileStat(rootPath, relPath) {
+  try {
+    const preview = readFilePreview({ rootPath, relPath });
+    if (preview.kind === 'image' || preview.kind === 'binary') {
+      return { added: 0, removed: 0, isBinary: true };
+    }
+    const content = preview.content || '';
+    const lineCount = content ? content.split(/\r?\n/).length : 0;
+    return { added: lineCount, removed: 0, isBinary: false };
+  } catch {
+    return null;
+  }
+}
+
 export async function getGitOverview({ rootPath, branch = '', limit = 60 }) {
   const cleanRoot = uriToFsPath(rootPath);
   if (!cleanRoot || !existsSync(cleanRoot)) {
@@ -97,10 +132,31 @@ export async function getGitOverview({ rootPath, branch = '', limit = 60 }) {
   try {
     statusRaw = await runGit(cleanRoot, ['status', '--porcelain=v1', '-z', '-uall']);
   } catch {}
-  const changes = parsePorcelainStatus(statusRaw).map((item) => ({
-    ...item,
-    uri: fsPathToUri(join(cleanRoot, item.path)),
-  }));
+
+  let numstatRaw = '';
+  try {
+    numstatRaw = await runGit(cleanRoot, ['diff', 'HEAD', '--numstat']);
+  } catch {
+    try {
+      numstatRaw = await runGit(cleanRoot, ['diff', '--numstat']);
+    } catch {}
+  }
+  const numstatMap = parseNumstat(numstatRaw);
+
+  const changes = parsePorcelainStatus(statusRaw).map((item) => {
+    let stat = numstatMap.get(item.path) || null;
+    if (!stat && item.isUntracked) {
+      stat = getUntrackedFileStat(cleanRoot, item.path);
+    }
+    return {
+      ...item,
+      added: stat?.added ?? 0,
+      removed: stat?.removed ?? 0,
+      isBinary: Boolean(stat?.isBinary),
+      hasStat: Boolean(stat),
+      uri: fsPathToUri(join(cleanRoot, item.path)),
+    };
+  });
 
   let branches = [];
   try {
@@ -190,7 +246,11 @@ export async function gitCommitFiles({ rootPath, hash }) {
     throw Object.assign(new Error('无效的提交哈希'), { status: 400 });
   }
   const { root } = resolveSafeChild(rootPath, '');
-  const out = await runGit(root, ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', cleanHash]);
+  const [out, statOut] = await Promise.all([
+    runGit(root, ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', cleanHash]),
+    runGit(root, ['diff-tree', '--no-commit-id', '--numstat', '-r', '--root', cleanHash]).catch(() => ''),
+  ]);
+  const statMap = parseNumstat(statOut);
   const files = [];
   for (const line of out.split(/\r?\n/)) {
     if (!line.trim()) continue;
@@ -198,10 +258,16 @@ export async function gitCommitFiles({ rootPath, hash }) {
     const code = parts[0]?.[0] || 'M';
     const filePath = parts[parts.length - 1] || '';
     if (filePath) {
+      const normalized = filePath.replace(/\\/g, '/');
+      const stat = statMap.get(normalized) || null;
       files.push({
         code,
         path: filePath,
         name: basename(filePath),
+        added: stat?.added ?? 0,
+        removed: stat?.removed ?? 0,
+        isBinary: Boolean(stat?.isBinary),
+        hasStat: Boolean(stat),
         uri: fsPathToUri(join(root, filePath)),
       });
     }

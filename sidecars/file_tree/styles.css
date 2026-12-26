@@ -1608,6 +1608,18 @@ html, body {
 
 .git-stat-add { color: #16a34a; }
 .git-stat-del { color: #dc2626; }
+.git-stat-bin { color: var(--ft-muted-fg); }
+
+.git-row-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--ft-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 
 .git-diff-actions {
   display: inline-flex;
