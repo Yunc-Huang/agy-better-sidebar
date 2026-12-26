@@ -21,8 +21,8 @@ jobs:
           VERSION="${GITHUB_REF_NAME}"
           mkdir -p dist/workspace-file-tree
           git archive --format=tar HEAD | tar -x -C dist/workspace-file-tree
-          rm -rf dist/workspace-file-tree/.github
-          rm -f dist/workspace-file-tree/STARTUP.md dist/workspace-file-tree/install.ps1 dist/workspace-file-tree/install.sh
+          rm -rf dist/workspace-file-tree/.github dist/workspace-file-tree/assets/screenshots dist/workspace-file-tree/demo-video
+          rm -f dist/workspace-file-tree/.gitignore dist/workspace-file-tree/STARTUP.md dist/workspace-file-tree/install.ps1 dist/workspace-file-tree/install.sh
           cp install.ps1 install.sh STARTUP.md dist/
           (cd dist && zip -r "../workspace-file-tree-${VERSION}.zip" workspace-file-tree install.ps1 install.sh STARTUP.md)
           unzip -l "workspace-file-tree-${VERSION}.zip"

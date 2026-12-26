@@ -33,6 +33,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_TOKEN = process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || '';
 const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR?.trim() || '';
 const RECENT_FILE = DATA_DIR ? join(DATA_DIR, 'recent_workspaces.json') : '';
+const DEV_HOT_RELOAD = isGitCheckout() || process.env.AGY_BS_DEV === '1';
 const SERVER_BOOT_ID = String(Date.now());
 const FRONTEND_FILES = new Set(['index.html', 'app.js', 'styles.css', 'highlighter.js', 'md_wysiwyg.js']);
 let uiRev = 1;
@@ -318,6 +319,9 @@ async function main() {
       const fsPath = uriToFsPath(r);
       if (fsPath) states[r] = watchers.touch(fsPath);
     }
+    if (!DEV_HOT_RELOAD) {
+      return { states };
+    }
     return {
       states,
       uiVersion: `${SERVER_BOOT_ID}-${uiRev}`,
@@ -600,7 +604,9 @@ async function main() {
     process.exit(0);
   };
   shutdownRef = shutdown;
-  stopSelfWatcher = startSelfWatcher();
+  if (DEV_HOT_RELOAD) {
+    stopSelfWatcher = startSelfWatcher();
+  }
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 }
