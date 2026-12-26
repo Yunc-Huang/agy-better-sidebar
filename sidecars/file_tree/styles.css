@@ -198,7 +198,19 @@ html, body {
 }
 
 .toolbar-settings-btn {
+  position: relative;
   margin-left: auto;
+}
+
+.settings-update-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  pointer-events: none;
 }
 
 .app-shell.hide-toolbar-labels .icon-btn.labeled {
@@ -1189,6 +1201,51 @@ html, body {
 
 .settings-select:focus {
   border-color: var(--ft-accent);
+}
+
+.update-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.update-version-label {
+  font-family: var(--ft-mono);
+  color: var(--ft-fg);
+}
+
+.update-status-text {
+  color: var(--ft-muted-fg);
+  text-align: right;
+}
+
+.update-status-text.has-update {
+  color: var(--ft-accent);
+  font-weight: 600;
+}
+
+.update-status-text.is-error {
+  color: #dc2626;
+}
+
+.update-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.update-release-link {
+  font-size: 11.5px;
+  color: var(--ft-accent);
+  text-decoration: none;
+  margin-left: auto;
+}
+
+.update-release-link:hover {
+  text-decoration: underline;
 }
 
 /* Toast */

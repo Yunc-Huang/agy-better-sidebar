@@ -27,6 +27,7 @@ import {
   gitWorkingFileDiff,
 } from './git_service.mjs';
 import { readTurnFiles } from './turn_files_service.mjs';
+import { applyUpdate, checkForUpdate, getCurrentVersion, isGitCheckout } from './updater_service.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_TOKEN = process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || '';
@@ -538,6 +539,30 @@ async function main() {
     }
   }, 'POST');
 
+  let shutdownRef = () => {};
+
+  // Update APIs
+  app.api('/api/update/info', () => ({
+    currentVersion: getCurrentVersion(),
+    isGitCheckout: isGitCheckout(),
+  }), 'POST');
+
+  app.api('/api/update/check', async () => {
+    try {
+      return await checkForUpdate();
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/update/apply', async () => {
+    try {
+      return await applyUpdate({ onWillRestart: () => shutdownRef() });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
   const ready = app.run();
 
   // Replace built-in sync agentapi handlers with async ones so metadata lookups never stall the event loop.
@@ -568,6 +593,7 @@ async function main() {
     try { await app.close(); } catch {}
     process.exit(0);
   };
+  shutdownRef = shutdown;
   stopSelfWatcher = startSelfWatcher((changedFile) => {
     try { console.error(`[agy-better-sidebar] ${changedFile} changed, exiting for host restart...`); } catch {}
     shutdown();

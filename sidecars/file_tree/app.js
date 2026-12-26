@@ -18,6 +18,11 @@ const state = {
   wrapLines: false,
   layoutMode: 'auto', // 'auto' | 'vertical' | 'horizontal'
   showToolbarLabels: true,
+  autoCheckUpdate: true,
+  autoInstallUpdate: false,
+  updateInfo: null,
+  updateChecking: false,
+  updateApplying: false,
   // Tree cache: Map<dirKey, entries[]> where dirKey = `${rootPath}\0${relPath}`
   dirCache: new Map(),
   // Expanded keys: Set<dirKey>
@@ -87,6 +92,14 @@ const els = {
   settingToolbarLabels: $('setting-toolbar-labels'),
   settingWrapLines: $('setting-wrap-lines'),
   settingMdEditMode: $('setting-md-edit-mode'),
+  settingsUpdateDot: $('settings-update-dot'),
+  updateVersionLabel: $('update-version-label'),
+  updateStatusText: $('update-status-text'),
+  btnCheckUpdate: $('btn-check-update'),
+  btnApplyUpdate: $('btn-apply-update'),
+  linkReleaseNotes: $('link-release-notes'),
+  settingAutoCheckUpdate: $('setting-auto-check-update'),
+  settingAutoInstallUpdate: $('setting-auto-install-update'),
   appShell: $('app'),
   rightCol: $('right-col'),
   manualBar: $('manual-bar'),
@@ -1710,6 +1723,8 @@ function loadSettings() {
     if (typeof raw.wrapLines === 'boolean') state.wrapLines = raw.wrapLines;
     if (typeof raw.mdWysiwyg === 'boolean') state.mdWysiwyg = raw.mdWysiwyg;
     if (typeof raw.showToolbarLabels === 'boolean') state.showToolbarLabels = raw.showToolbarLabels;
+    if (typeof raw.autoCheckUpdate === 'boolean') state.autoCheckUpdate = raw.autoCheckUpdate;
+    if (typeof raw.autoInstallUpdate === 'boolean') state.autoInstallUpdate = raw.autoInstallUpdate;
     if (['auto', 'vertical', 'horizontal'].includes(raw.layoutMode)) state.layoutMode = raw.layoutMode;
   } catch {}
 }
@@ -1722,6 +1737,8 @@ function saveSettings() {
       wrapLines: state.wrapLines,
       mdWysiwyg: state.mdWysiwyg,
       showToolbarLabels: state.showToolbarLabels,
+      autoCheckUpdate: state.autoCheckUpdate,
+      autoInstallUpdate: state.autoInstallUpdate,
       layoutMode: state.layoutMode,
     }));
   } catch {}
@@ -1737,10 +1754,104 @@ function syncSettingsControls() {
   if (els.settingToolbarLabels) els.settingToolbarLabels.checked = state.showToolbarLabels;
   if (els.settingWrapLines) els.settingWrapLines.checked = state.wrapLines;
   if (els.settingMdEditMode) els.settingMdEditMode.value = state.mdWysiwyg ? 'wysiwyg' : 'source';
+  if (els.settingAutoCheckUpdate) els.settingAutoCheckUpdate.checked = state.autoCheckUpdate;
+  if (els.settingAutoInstallUpdate) els.settingAutoInstallUpdate.checked = state.autoInstallUpdate;
+}
+
+async function loadUpdateMeta() {
+  try {
+    const info = await apiPost('/api/update/info', {}, { timeoutMs: 3000 });
+    if (els.updateVersionLabel && info?.currentVersion) {
+      els.updateVersionLabel.textContent = `当前版本：v${info.currentVersion}${info.isGitCheckout ? ' (Git)' : ''}`;
+    }
+  } catch {}
+}
+
+function renderUpdateStatus(text, cls = '') {
+  if (!els.updateStatusText) return;
+  els.updateStatusText.textContent = text;
+  els.updateStatusText.className = `update-status-text${cls ? ` ${cls}` : ''}`;
+}
+
+async function checkPluginUpdate({ silent = false } = {}) {
+  if (state.updateChecking || state.updateApplying) return;
+  state.updateChecking = true;
+  if (els.btnCheckUpdate) {
+    els.btnCheckUpdate.disabled = true;
+    els.btnCheckUpdate.textContent = '检查中…';
+  }
+  if (!silent) renderUpdateStatus('正在连接 GitHub…');
+
+  try {
+    const info = await apiPost('/api/update/check', {}, { timeoutMs: 10000 });
+    state.updateInfo = info;
+    if (els.updateVersionLabel && info.currentVersion) {
+      els.updateVersionLabel.textContent = `当前版本：v${info.currentVersion}${info.isGitCheckout ? ' (Git)' : ''}`;
+    }
+    if (info.hasUpdate) {
+      renderUpdateStatus(`发现新版本 v${info.latestVersion}`, 'has-update');
+      if (els.settingsUpdateDot) els.settingsUpdateDot.hidden = false;
+      if (els.btnApplyUpdate) {
+        els.btnApplyUpdate.hidden = false;
+        els.btnApplyUpdate.textContent = info.isGitCheckout ? 'Git 拉取更新' : `更新至 v${info.latestVersion}`;
+      }
+      if (els.linkReleaseNotes && info.releaseUrl) {
+        els.linkReleaseNotes.href = info.releaseUrl;
+        els.linkReleaseNotes.hidden = false;
+      }
+      if (silent && state.autoInstallUpdate) {
+        showToast(`发现新版本 v${info.latestVersion}，正在自动更新…`);
+        await applyPluginUpdate();
+      } else if (silent) {
+        showToast(`发现新版本 v${info.latestVersion}，可在「设置」中更新`);
+      }
+    } else {
+      renderUpdateStatus('已是最新版本');
+      if (els.settingsUpdateDot) els.settingsUpdateDot.hidden = true;
+      if (els.btnApplyUpdate) els.btnApplyUpdate.hidden = true;
+      if (els.linkReleaseNotes) els.linkReleaseNotes.hidden = true;
+      if (!silent) showToast(`当前已是最新版本 v${info.currentVersion}`);
+    }
+  } catch (err) {
+    renderUpdateStatus(silent ? '自动检查失败' : (err?.message || '检查失败'), 'is-error');
+    if (!silent) showToast(`检查更新失败: ${err?.message || err}`);
+  } finally {
+    state.updateChecking = false;
+    if (els.btnCheckUpdate) {
+      els.btnCheckUpdate.disabled = false;
+      els.btnCheckUpdate.textContent = '检查更新';
+    }
+  }
+}
+
+async function applyPluginUpdate() {
+  if (state.updateApplying) return;
+  state.updateApplying = true;
+  if (els.btnApplyUpdate) {
+    els.btnApplyUpdate.disabled = true;
+    els.btnApplyUpdate.textContent = '更新中…';
+  }
+  renderUpdateStatus('正在下载并应用更新…', 'has-update');
+  try {
+    const res = await apiPost('/api/update/apply', {}, { timeoutMs: 70000 });
+    renderUpdateStatus(res.message || '更新完成，正在重载…', 'has-update');
+    showToast(res.message || '更新完成，插件正在自动重载…');
+    if (els.settingsUpdateDot) els.settingsUpdateDot.hidden = true;
+  } catch (err) {
+    renderUpdateStatus(err?.message || '更新失败', 'is-error');
+    showToast(`更新失败: ${err?.message || err}`);
+  } finally {
+    state.updateApplying = false;
+    if (els.btnApplyUpdate) {
+      els.btnApplyUpdate.disabled = false;
+      els.btnApplyUpdate.textContent = '立即更新';
+    }
+  }
 }
 
 function openSettings() {
   syncSettingsControls();
+  loadUpdateMeta();
   els.settingsBackdrop.hidden = false;
 }
 
@@ -1984,6 +2095,17 @@ function wireEvents() {
     }
   });
 
+  els.btnCheckUpdate.addEventListener('click', () => checkPluginUpdate({ silent: false }));
+  els.btnApplyUpdate.addEventListener('click', () => applyPluginUpdate());
+  els.settingAutoCheckUpdate.addEventListener('change', () => {
+    state.autoCheckUpdate = els.settingAutoCheckUpdate.checked;
+    saveSettings();
+  });
+  els.settingAutoInstallUpdate.addEventListener('change', () => {
+    state.autoInstallUpdate = els.settingAutoInstallUpdate.checked;
+    saveSettings();
+  });
+
   els.btnMaximizePreview.addEventListener('click', () => {
     state.previewMaximized = !state.previewMaximized;
     applyLayout();
@@ -2171,6 +2293,10 @@ async function init() {
 
     await bootstrapWorkspaces();
     await refreshDrawerData();
+    loadUpdateMeta();
+    if (state.autoCheckUpdate) {
+      setTimeout(() => checkPluginUpdate({ silent: true }), 2500);
+    }
     setInterval(pollWatchVersions, 1400);
     setInterval(() => {
       if (document.visibilityState === 'visible' && !state.drawerCollapsed && state.drawerTab === 'turnFiles') {
