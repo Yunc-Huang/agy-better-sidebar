@@ -97,7 +97,7 @@
 
 ### 第 1 步：下载并解压
 
-前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.4.0.zip`），解压到任意临时文件夹。
+前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.4.1.zip`），解压到任意临时文件夹。
 
 ### 第 2 步：运行一键安装脚本
 
@@ -152,6 +152,17 @@
 - **菜单里看不到 `agy-better-sidebar`**：请确认插件路径为 `~/.gemini/config/plugins/workspace-file-tree/plugin.json`（避免解压时多套了一层文件夹），并**重启 Antigravity**。
 - **「本轮文件」面板没有数据或提示找不到 `node`**：在终端运行 `node -v`，确认 Node.js 版本为 `v22.5+`（推荐 v24）且已加入系统 `PATH`。
 - **排查运行异常**：Sidecar 日志位于 `~/.gemini/antigravity/sidecar_data/agy-better-sidebar/file_tree/logs/sidecar.log`。
+
+---
+
+## 最近更新
+
+### v1.4.1（2026-12-26）
+
+- 在 README 末尾新增最近更新摘要区块，便于快速了解最新改动。
+- 基于 `v1.4.0` 的主要能力回顾：Git 更改内联 Diff 与 `+N −M` 增删统计、右键设为工作区与后退/前进/前往上级目录导航、工具栏文字标签与持久化设置面板、GitHub Releases 检查更新与自动更新、白天模式场景截图及 Release 包瘦身。
+
+完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 

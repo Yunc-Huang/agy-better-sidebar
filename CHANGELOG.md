@@ -2,6 +2,14 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 语义化版本规范与 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 提交规范。
 
+## [1.4.1] - 2026-12-26
+
+补齐 README 最近更新摘要区块并同步发布版本。
+
+### 优化与文档 (Changed & Docs)
+
+- **README 最近更新区块**：在 README 末尾「致谢与许可证」之前新增「最近更新」摘要，方便快速了解最新版本改动。
+
 ## [1.4.0] - 2026-12-26
 
 大幅提升侧栏 Git 查看、目录导航与工具栏交互体验，新增设置面板、GitHub Releases 自动更新与图文说明。
