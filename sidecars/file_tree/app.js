@@ -31,6 +31,7 @@ const state = {
   watchRevs: new Map(),
   uiVersion: '',
   _reloadHintShown: false,
+  _backendHintShown: false,
   // Flattened visible rows for keyboard navigation
   visibleRows: [],
   // Selection & Preview
@@ -685,9 +686,14 @@ function snapshotThemeVars() {
 async function pollWatchVersions() {
   if (document.visibilityState !== 'visible' || state.roots.length === 0) return;
   try {
-    const { states, uiVersion } = await apiPost('/api/watch-version', {
+    const { states, uiVersion, backendChanged, backendFiles } = await apiPost('/api/watch-version', {
       roots: state.roots.map((r) => r.path),
     });
+    if (backendChanged && !state._backendHintShown) {
+      state._backendHintShown = true;
+      const list = Array.isArray(backendFiles) && backendFiles.length ? `（${backendFiles.join(', ')}）` : '';
+      showToast(`检测到后端已更新${list}，请停用再启用插件以生效`);
+    }
     if (uiVersion) {
       if (!state.uiVersion) {
         state.uiVersion = uiVersion;

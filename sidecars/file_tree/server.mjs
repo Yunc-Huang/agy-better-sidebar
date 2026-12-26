@@ -36,6 +36,7 @@ const RECENT_FILE = DATA_DIR ? join(DATA_DIR, 'recent_workspaces.json') : '';
 const SERVER_BOOT_ID = String(Date.now());
 const FRONTEND_FILES = new Set(['index.html', 'app.js', 'styles.css', 'highlighter.js', 'md_wysiwyg.js']);
 let uiRev = 1;
+const changedBackendFiles = new Set();
 
 function fileStatSig(absPath) {
   try {
@@ -46,7 +47,7 @@ function fileStatSig(absPath) {
   }
 }
 
-function startSelfWatcher(onBackendChange) {
+function startSelfWatcher() {
   const sigCache = new Map();
   let uiTimer = null;
   let backendTimer = null;
@@ -58,7 +59,7 @@ function startSelfWatcher(onBackendChange) {
   };
 
   for (const name of FRONTEND_FILES) snapshotFile(name);
-  for (const name of ['server.mjs', 'fs_service.mjs', 'git_service.mjs', 'turn_files_service.mjs']) {
+  for (const name of ['server.mjs', 'fs_service.mjs', 'git_service.mjs', 'turn_files_service.mjs', 'updater_service.mjs']) {
     snapshotFile(name);
   }
 
@@ -91,7 +92,7 @@ function startSelfWatcher(onBackendChange) {
           const prev = sigCache.get(name) || '';
           if (next && next !== prev) {
             sigCache.set(name, next);
-            onBackendChange(name);
+            changedBackendFiles.add(name);
           }
         }, 500);
         backendTimer.unref?.();
@@ -317,7 +318,12 @@ async function main() {
       const fsPath = uriToFsPath(r);
       if (fsPath) states[r] = watchers.touch(fsPath);
     }
-    return { states, uiVersion: `${SERVER_BOOT_ID}-${uiRev}` };
+    return {
+      states,
+      uiVersion: `${SERVER_BOOT_ID}-${uiRev}`,
+      backendChanged: changedBackendFiles.size > 0,
+      backendFiles: [...changedBackendFiles],
+    };
   }, 'POST');
 
   app.api('/api/preview', (data = {}) => {
@@ -594,10 +600,7 @@ async function main() {
     process.exit(0);
   };
   shutdownRef = shutdown;
-  stopSelfWatcher = startSelfWatcher((changedFile) => {
-    try { console.error(`[agy-better-sidebar] ${changedFile} changed, exiting for host restart...`); } catch {}
-    shutdown();
-  });
+  stopSelfWatcher = startSelfWatcher();
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 }
