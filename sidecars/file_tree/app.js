@@ -1732,7 +1732,7 @@ function closeSettings() {
 function resolveHorizontalSplit() {
   if (state.layoutMode === 'horizontal') return true;
   if (state.layoutMode === 'vertical') return false;
-  return window.innerWidth >= 660;
+  return window.innerWidth >= 560;
 }
 
 /* ==================== Layout & Splitter Drag ==================== */
