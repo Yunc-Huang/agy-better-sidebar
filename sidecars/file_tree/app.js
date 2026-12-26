@@ -60,6 +60,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   searchInput: $('search-input'),
   searchClear: $('search-clear'),
+  btnGoParent: $('btn-go-parent'),
   btnNewFile: $('btn-new-file'),
   btnNewFolder: $('btn-new-folder'),
   btnToggleCompact: $('btn-toggle-compact'),
@@ -414,6 +415,43 @@ async function copyText(text, label) {
 }
 
 /* ==================== Workspace Loading & Refresh ==================== */
+function getParentDirPath(fsPath) {
+  const raw = String(fsPath || '').trim();
+  if (!raw) return '';
+  // Windows drive root: C:\ or C:/
+  if (/^[A-Za-z]:[\\/]*$/.test(raw)) return '';
+  // POSIX root: /
+  if (/^\/+$/.test(raw)) return '';
+  const stripped = raw.replace(/[\\/]+$/, '');
+  const idx = Math.max(stripped.lastIndexOf('\\'), stripped.lastIndexOf('/'));
+  if (idx < 0) return '';
+  // Windows child of drive root: C:\foo -> C:\
+  if (/^[A-Za-z]:$/.test(stripped.slice(0, idx))) {
+    return `${stripped.slice(0, idx)}\\`;
+  }
+  // POSIX child of root: /foo -> /
+  if (idx === 0) return '/';
+  return stripped.slice(0, idx);
+}
+
+function updateGoParentBtn() {
+  if (!els.btnGoParent) return;
+  const root = state.roots[0];
+  const parent = root ? getParentDirPath(root.path) : '';
+  els.btnGoParent.disabled = !parent;
+  els.btnGoParent.title = parent ? `返回上级目录 (${parent})` : '返回上级目录（不可用）';
+}
+
+async function openParentDirectory(rootPath) {
+  const target = rootPath || state.roots[0]?.path || '';
+  const parent = getParentDirPath(target);
+  if (!parent) {
+    showToast('已到达磁盘根目录');
+    return;
+  }
+  await openManualRoot(parent);
+}
+
 function basenameFromUri(uri) {
   try {
     let decoded = decodeURIComponent(uri.replace(/^file:\/\//i, ''));
@@ -455,6 +493,7 @@ async function setWorkspacesFromUris(uris, { fromManual = false } = {}) {
     if (nextRoots.length > 0) {
       await loadInitialRoots();
     } else {
+      updateGoParentBtn();
       renderTree();
       updateStatus();
     }
@@ -486,6 +525,7 @@ async function loadInitialRoots() {
     }
   }
   state.roots = resolved;
+  updateGoParentBtn();
   renderTree();
   updateStatus();
   refreshDrawerData();
@@ -1390,7 +1430,12 @@ function showContextMenu(x, y, row) {
     items.push({ sep: true });
   } else {
     items.push({ label: row.expanded ? '折叠文件夹' : '展开文件夹', action: () => toggleDirectory(row) });
-    if (!row.isRoot) {
+    if (row.isRoot) {
+      const parent = getParentDirPath(row.absPath);
+      if (parent) {
+        items.push({ label: '打开上级目录', action: () => openParentDirectory(row.absPath) });
+      }
+    } else {
       items.push({ label: '设为工作区打开', action: () => openManualRoot(row.absPath) });
     }
     items.push({ label: '在此新建文件', action: () => openCreateModal(row.rootPath, row.relPath, 'file') });
@@ -1678,6 +1723,10 @@ function wireEvents() {
     els.searchInput.value = '';
     runSearch('');
     els.searchInput.focus();
+  });
+
+  els.btnGoParent.addEventListener('click', () => {
+    openParentDirectory(state.roots[0]?.path);
   });
 
   els.btnNewFile.addEventListener('click', () => {
