@@ -170,6 +170,34 @@ html, body {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
+.icon-btn.labeled {
+  width: auto;
+  height: 26px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 11.5px;
+  font-family: var(--ft-font);
+  white-space: nowrap;
+}
+
+.icon-btn.labeled .btn-label {
+  line-height: 1;
+}
+
+.toolbar-settings-btn {
+  margin-left: auto;
+}
+
+.app-shell.hide-toolbar-labels .icon-btn.labeled {
+  width: 28px;
+  padding: 0;
+  gap: 0;
+}
+
+.app-shell.hide-toolbar-labels .icon-btn.labeled .btn-label {
+  display: none;
+}
+
 .icon-btn:hover {
   background: var(--ft-hover);
   color: var(--ft-fg);
@@ -1068,6 +1096,72 @@ html, body {
   justify-content: flex-end;
   gap: 6px;
   margin-top: 2px;
+}
+
+/* Settings modal */
+.settings-card {
+  max-width: 340px;
+  gap: 10px;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ft-border);
+  background: var(--ft-surface);
+}
+
+.settings-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ft-muted-fg);
+  margin-bottom: 1px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.settings-label {
+  color: var(--ft-fg);
+}
+
+.settings-check {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ft-accent);
+  cursor: pointer;
+}
+
+.settings-select {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ft-border);
+  background: var(--ft-bg);
+  color: var(--ft-fg);
+  font-size: 11.5px;
+  font-family: var(--ft-font);
+  outline: none;
+  cursor: pointer;
+}
+
+.settings-select:focus {
+  border-color: var(--ft-accent);
 }
 
 /* Toast */

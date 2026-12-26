@@ -16,6 +16,8 @@ const state = {
   mdRendered: true,
   mdWysiwyg: true,
   wrapLines: false,
+  layoutMode: 'auto', // 'auto' | 'vertical' | 'horizontal'
+  showToolbarLabels: true,
   // Tree cache: Map<dirKey, entries[]> where dirKey = `${rootPath}\0${relPath}`
   dirCache: new Map(),
   // Expanded keys: Set<dirKey>
@@ -70,12 +72,20 @@ const els = {
   btnGoParent: $('btn-go-parent'),
   btnNewFile: $('btn-new-file'),
   btnNewFolder: $('btn-new-folder'),
-  btnToggleCompact: $('btn-toggle-compact'),
-  btnToggleHidden: $('btn-toggle-hidden'),
   btnCollapseAll: $('btn-collapse-all'),
   btnRefresh: $('btn-refresh'),
-  btnToggleLayout: $('btn-toggle-layout'),
+  btnSettings: $('btn-settings'),
   btnPathBar: $('btn-path-bar'),
+  settingsBackdrop: $('settings-backdrop'),
+  settingsClose: $('settings-close'),
+  settingsDone: $('settings-done'),
+  settingCompactFolders: $('setting-compact-folders'),
+  settingShowHidden: $('setting-show-hidden'),
+  settingLayoutMode: $('setting-layout-mode'),
+  settingToolbarLabels: $('setting-toolbar-labels'),
+  settingWrapLines: $('setting-wrap-lines'),
+  settingMdEditMode: $('setting-md-edit-mode'),
+  appShell: $('app'),
   rightCol: $('right-col'),
   manualBar: $('manual-bar'),
   manualPathInput: $('manual-path-input'),
@@ -1668,6 +1678,61 @@ function updateStatus() {
   }
 }
 
+/* ==================== Settings (Persisted in localStorage) ==================== */
+const SETTINGS_KEY = 'agy_bs_settings_v1';
+
+function loadSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if (typeof raw.compactFolders === 'boolean') state.compactFolders = raw.compactFolders;
+    if (typeof raw.showHidden === 'boolean') state.showHidden = raw.showHidden;
+    if (typeof raw.wrapLines === 'boolean') state.wrapLines = raw.wrapLines;
+    if (typeof raw.mdWysiwyg === 'boolean') state.mdWysiwyg = raw.mdWysiwyg;
+    if (typeof raw.showToolbarLabels === 'boolean') state.showToolbarLabels = raw.showToolbarLabels;
+    if (['auto', 'vertical', 'horizontal'].includes(raw.layoutMode)) state.layoutMode = raw.layoutMode;
+  } catch {}
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      compactFolders: state.compactFolders,
+      showHidden: state.showHidden,
+      wrapLines: state.wrapLines,
+      mdWysiwyg: state.mdWysiwyg,
+      showToolbarLabels: state.showToolbarLabels,
+      layoutMode: state.layoutMode,
+    }));
+  } catch {}
+}
+
+function syncSettingsControls() {
+  if (els.appShell) {
+    els.appShell.classList.toggle('hide-toolbar-labels', !state.showToolbarLabels);
+  }
+  if (els.settingCompactFolders) els.settingCompactFolders.checked = state.compactFolders;
+  if (els.settingShowHidden) els.settingShowHidden.checked = state.showHidden;
+  if (els.settingLayoutMode) els.settingLayoutMode.value = state.layoutMode;
+  if (els.settingToolbarLabels) els.settingToolbarLabels.checked = state.showToolbarLabels;
+  if (els.settingWrapLines) els.settingWrapLines.checked = state.wrapLines;
+  if (els.settingMdEditMode) els.settingMdEditMode.value = state.mdWysiwyg ? 'wysiwyg' : 'source';
+}
+
+function openSettings() {
+  syncSettingsControls();
+  els.settingsBackdrop.hidden = false;
+}
+
+function closeSettings() {
+  els.settingsBackdrop.hidden = true;
+}
+
+function resolveHorizontalSplit() {
+  if (state.layoutMode === 'horizontal') return true;
+  if (state.layoutMode === 'vertical') return false;
+  return window.innerWidth >= 660;
+}
+
 /* ==================== Layout & Splitter Drag ==================== */
 function applyLayout() {
   const hasPreview = !els.previewPane.hidden;
@@ -1677,8 +1742,6 @@ function applyLayout() {
   els.rightCol.classList.toggle('is-drawer-collapsed', state.drawerCollapsed);
   els.splitContainer.classList.toggle('is-preview-max', Boolean(state.previewMaximized && hasPreview));
   els.splitter.hidden = !(useHorizontal || hasPreview);
-  els.btnToggleLayout.classList.toggle('active', state.horizontalSplit);
-  els.btnToggleLayout.title = state.horizontalSplit ? '当前：左右分栏（点击切换上下）' : '当前：上下分栏（点击切换左右）';
   els.btnMaximizePreview.classList.toggle('active', state.previewMaximized);
   if (!useHorizontal) {
     els.treePane.style.flex = '';
@@ -1822,20 +1885,6 @@ function wireEvents() {
     openCreateModal(target.rootPath, target.parentRelPath, 'dir');
   });
 
-  els.btnToggleCompact.addEventListener('click', async () => {
-    state.compactFolders = !state.compactFolders;
-    els.btnToggleCompact.classList.toggle('active', state.compactFolders);
-    els.btnToggleCompact.title = `单子目录压缩（${state.compactFolders ? '开' : '关'}）`;
-    await refreshExpandedDirs({ spin: false });
-  });
-
-  els.btnToggleHidden.addEventListener('click', async () => {
-    state.showHidden = !state.showHidden;
-    els.btnToggleHidden.classList.toggle('active', state.showHidden);
-    els.btnToggleHidden.title = `显示隐藏/忽略文件（${state.showHidden ? '开' : '关'}）`;
-    await refreshExpandedDirs({ spin: false });
-  });
-
   els.btnCollapseAll.addEventListener('click', () => {
     state.expanded.clear();
     for (const r of state.roots) {
@@ -1846,11 +1895,55 @@ function wireEvents() {
 
   els.btnRefresh.addEventListener('click', () => refreshExpandedDirs({ spin: true }));
 
-  els.btnToggleLayout.addEventListener('click', () => {
-    state.manualLayout = true;
-    state.horizontalSplit = !state.horizontalSplit;
+  els.btnSettings.addEventListener('click', openSettings);
+  els.settingsClose.addEventListener('click', closeSettings);
+  els.settingsDone.addEventListener('click', closeSettings);
+  els.settingsBackdrop.addEventListener('click', (e) => {
+    if (e.target === els.settingsBackdrop) closeSettings();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !els.settingsBackdrop.hidden) {
+      closeSettings();
+    }
+  });
+
+  els.settingCompactFolders.addEventListener('change', async () => {
+    state.compactFolders = els.settingCompactFolders.checked;
+    saveSettings();
+    await refreshExpandedDirs({ spin: false });
+  });
+
+  els.settingShowHidden.addEventListener('change', async () => {
+    state.showHidden = els.settingShowHidden.checked;
+    saveSettings();
+    await refreshExpandedDirs({ spin: false });
+  });
+
+  els.settingLayoutMode.addEventListener('change', () => {
+    state.layoutMode = els.settingLayoutMode.value;
+    state.horizontalSplit = resolveHorizontalSplit();
+    saveSettings();
     applyLayout();
-    showToast(state.horizontalSplit ? '已切换为左右分栏（打开文件预览时生效）' : '已切换为上下分栏');
+  });
+
+  els.settingToolbarLabels.addEventListener('change', () => {
+    state.showToolbarLabels = els.settingToolbarLabels.checked;
+    saveSettings();
+    syncSettingsControls();
+  });
+
+  els.settingWrapLines.addEventListener('change', () => {
+    state.wrapLines = els.settingWrapLines.checked;
+    saveSettings();
+    if (state.preview) renderPreview();
+  });
+
+  els.settingMdEditMode.addEventListener('change', () => {
+    state.mdWysiwyg = els.settingMdEditMode.value === 'wysiwyg';
+    saveSettings();
+    if (state.preview?.data?.kind === 'markdown' && state.isEditing) {
+      renderPreview();
+    }
   });
 
   els.btnMaximizePreview.addEventListener('click', () => {
@@ -1859,8 +1952,8 @@ function wireEvents() {
   });
 
   window.addEventListener('resize', () => {
-    if (!state.manualLayout) {
-      const wide = window.innerWidth >= 660;
+    if (state.layoutMode === 'auto') {
+      const wide = resolveHorizontalSplit();
       if (wide !== state.horizontalSplit) {
         state.horizontalSplit = wide;
         applyLayout();
@@ -2016,7 +2109,9 @@ async function bootstrapWorkspaces() {
 
 async function init() {
   try {
-    state.horizontalSplit = window.innerWidth >= 660;
+    loadSettings();
+    state.horizontalSplit = resolveHorizontalSplit();
+    syncSettingsControls();
     wireEvents();
     wireDrawerEvents();
     initSplitter();
