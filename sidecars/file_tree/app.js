@@ -5,6 +5,9 @@ const SIDECAR_TOKEN = urlParams.get('token') || '';
 const state = {
   // Active workspace roots: [{ uri, path, name }]
   roots: [],
+  hostRootPaths: [],
+  conversationId: '',
+  pinnedPath: '',
   manualOverride: false,
   recent: [],
   rootHistory: [],
@@ -82,6 +85,7 @@ const els = {
   btnRefresh: $('btn-refresh'),
   btnToggleLayout: $('btn-toggle-layout'),
   layoutQuickLabel: $('layout-quick-label'),
+  btnPinWorkspace: $('btn-pin-workspace'),
   btnSettings: $('btn-settings'),
   btnPathBar: $('btn-path-bar'),
   settingsBackdrop: $('settings-backdrop'),
@@ -531,6 +535,93 @@ async function openParentDirectory(rootPath) {
   await openManualRoot(parent);
 }
 
+function getActiveConversationId() {
+  return String(window.sidecar?.conversationId || urlParams.get('conversationId') || '').trim();
+}
+
+function normalizePathForCompare(input) {
+  let s = String(input || '').trim();
+  if (!s) return '';
+  if (/^file:\/\//i.test(s)) {
+    try {
+      s = decodeURIComponent(s.replace(/^file:\/\//i, ''));
+      if (/^\/[A-Za-z]:/.test(s)) s = s.slice(1);
+    } catch {}
+  }
+  s = s.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (/^[A-Za-z]:$/.test(s)) s += '/';
+  return s.toLowerCase();
+}
+
+function isSameAsHostDefault() {
+  if (state.hostRootPaths.length === 0) return false;
+  if (state.roots.length !== state.hostRootPaths.length) return false;
+  const cur = state.roots.map((r) => normalizePathForCompare(r.path)).sort();
+  const host = state.hostRootPaths.map((p) => normalizePathForCompare(p)).sort();
+  return cur.every((p, idx) => p && p === host[idx]);
+}
+
+function isCurrentDirPinned() {
+  if (!state.pinnedPath || state.roots.length !== 1) return false;
+  return normalizePathForCompare(state.roots[0].path) === normalizePathForCompare(state.pinnedPath);
+}
+
+function updatePinButton() {
+  if (!els.btnPinWorkspace) return;
+  const convId = state.conversationId || getActiveConversationId();
+  if (!convId || state.roots.length === 0) {
+    els.btnPinWorkspace.hidden = true;
+    return;
+  }
+  const pinnedHere = isCurrentDirPinned();
+  const differsFromHost = state.hostRootPaths.length > 0
+    ? !isSameAsHostDefault()
+    : Boolean(state.manualOverride);
+  const shouldShow = pinnedHere || differsFromHost;
+  els.btnPinWorkspace.hidden = !shouldShow;
+  els.btnPinWorkspace.classList.toggle('active', pinnedHere);
+  els.btnPinWorkspace.title = pinnedHere
+    ? '已锁定到当前对话（点击取消锁定，仍停留在当前目录）'
+    : '将当前目录锁定到当前对话';
+}
+
+async function toggleConversationPin() {
+  const convId = state.conversationId || getActiveConversationId();
+  if (!convId) {
+    showToast('当前未关联对话，无法锁定');
+    return;
+  }
+  if (state.roots.length === 0) return;
+
+  if (isCurrentDirPinned()) {
+    try {
+      await apiPost('/api/conversation-pin/clear', { conversationId: convId });
+      state.pinnedPath = '';
+      updatePinButton();
+      updateStatus();
+      showToast('已取消对话工作区锁定');
+    } catch (err) {
+      showToast(`取消锁定失败: ${err.message}`);
+    }
+    return;
+  }
+
+  try {
+    const res = await apiPost('/api/conversation-pin/set', {
+      conversationId: convId,
+      path: state.roots[0].path,
+    });
+    state.pinnedPath = res.pin?.path || state.roots[0].path;
+    state.manualOverride = true;
+    els.manualPathReset.hidden = false;
+    updatePinButton();
+    updateStatus();
+    showToast(`已将 ${res.pin?.name || state.roots[0].name} 锁定到当前对话`);
+  } catch (err) {
+    showToast(`锁定失败: ${err.message}`);
+  }
+}
+
 function basenameFromUri(uri) {
   try {
     let decoded = decodeURIComponent(uri.replace(/^file:\/\//i, ''));
@@ -573,6 +664,7 @@ async function setWorkspacesFromUris(uris, { fromManual = false } = {}) {
       await loadInitialRoots();
     } else {
       updateNavButtons();
+      updatePinButton();
       renderTree();
       updateStatus();
     }
@@ -608,6 +700,7 @@ async function loadInitialRoots() {
     recordRootHistory(resolved[0].path);
   }
   updateNavButtons();
+  updatePinButton();
   renderTree();
   updateStatus();
   refreshDrawerData();
@@ -684,7 +777,17 @@ function snapshotThemeVars() {
 }
 
 async function pollWatchVersions() {
-  if (document.visibilityState !== 'visible' || state.roots.length === 0) return;
+  if (document.visibilityState !== 'visible') return;
+  const latestConvId = getActiveConversationId();
+  if (latestConvId && state.conversationId && latestConvId !== state.conversationId) {
+    state.conversationId = latestConvId;
+    state.manualOverride = false;
+    state.pinnedPath = '';
+    els.manualPathReset.hidden = true;
+    await bootstrapWorkspaces();
+    return;
+  }
+  if (state.roots.length === 0) return;
   try {
     const { states, uiVersion, backendChanged, backendFiles } = await apiPost('/api/watch-version', {
       roots: state.roots.map((r) => r.path),
@@ -1924,7 +2027,11 @@ function updateStatus() {
     const count = state.visibleRows.length;
     els.statusText.textContent = `${names} · 匹配 ${count} 项`;
   } else {
-    els.statusText.textContent = state.manualOverride ? `手动目录：${names}` : names;
+    els.statusText.textContent = isCurrentDirPinned()
+      ? `已锁定：${names}`
+      : state.manualOverride
+        ? `手动目录：${names}`
+        : names;
   }
 }
 
@@ -2252,6 +2359,8 @@ function wireEvents() {
 
   els.btnRefresh.addEventListener('click', () => refreshExpandedDirs({ spin: true }));
 
+  els.btnPinWorkspace.addEventListener('click', toggleConversationPin);
+
   els.btnToggleLayout.addEventListener('click', () => {
     const nextHorizontal = !state.horizontalSplit;
     state.horizontalSplit = nextHorizontal;
@@ -2355,10 +2464,17 @@ function wireEvents() {
   });
 
   els.manualPathReset.addEventListener('click', async () => {
+    const convId = state.conversationId || getActiveConversationId();
+    if (convId && state.pinnedPath) {
+      try {
+        await apiPost('/api/conversation-pin/clear', { conversationId: convId });
+      } catch {}
+      state.pinnedPath = '';
+    }
     state.manualOverride = false;
     els.manualPathReset.hidden = true;
     els.manualBar.hidden = true;
-    await bootstrapWorkspaces();
+    await bootstrapWorkspaces({ skipPin: true });
     showToast('已恢复跟随当前工作区');
   });
 
@@ -2447,7 +2563,9 @@ function wireEvents() {
 }
 
 /* ==================== Bootstrap ==================== */
-async function bootstrapWorkspaces() {
+async function bootstrapWorkspaces({ skipPin = false } = {}) {
+  state.conversationId = getActiveConversationId();
+
   // Load recent workspaces right away so empty state is useful
   try {
     const rec = await apiPost('/api/recent', {}, { timeoutMs: 2500 });
@@ -2463,24 +2581,43 @@ async function bootstrapWorkspaces() {
     ]);
   }
 
+  // Fallback via conversation metadata when host didn't push workspace URIs
+  if (hostUris.length === 0 && state.conversationId) {
+    try {
+      const resolved = await apiPost('/api/resolve-workspace', { conversationId: state.conversationId }, { timeoutMs: 3500 });
+      state.recent = resolved.recent || state.recent;
+      if (Array.isArray(resolved.workspaces) && resolved.workspaces.length > 0) {
+        hostUris = resolved.workspaces.map((w) => w.uri);
+      }
+    } catch {}
+  }
+
+  state.hostRootPaths = hostUris.map((u) => normalizePathForCompare(u)).filter(Boolean);
+
+  // Restore conversation-pinned workspace if available
+  if (!skipPin && state.conversationId) {
+    try {
+      const pinRes = await apiPost('/api/conversation-pin/get', { conversationId: state.conversationId }, { timeoutMs: 2500 });
+      if (pinRes?.pin?.uri) {
+        state.pinnedPath = pinRes.pin.path;
+        state.manualOverride = true;
+        els.manualPathReset.hidden = false;
+        await setWorkspacesFromUris([pinRes.pin.uri], { fromManual: true });
+        return;
+      }
+      if (pinRes?.stalePath) {
+        state.pinnedPath = '';
+        showToast('此前锁定的目录已不存在，已恢复默认工作区');
+      }
+    } catch {}
+  }
+
   if (hostUris.length > 0) {
     await setWorkspacesFromUris(hostUris);
     return;
   }
 
-  // Fallback via conversation metadata
-  try {
-    const convId = window.sidecar?.conversationId || urlParams.get('conversationId') || '';
-    if (convId) {
-      const resolved = await apiPost('/api/resolve-workspace', { conversationId: convId }, { timeoutMs: 3500 });
-      state.recent = resolved.recent || state.recent;
-      if (Array.isArray(resolved.workspaces) && resolved.workspaces.length > 0) {
-        await setWorkspacesFromUris(resolved.workspaces.map((w) => w.uri));
-        return;
-      }
-    }
-  } catch {}
-
+  updatePinButton();
   renderTree();
   updateStatus();
 }
@@ -2501,8 +2638,12 @@ async function init() {
     // Subscribe to live host workspace switches
     if (window.sidecar?.onWorkspaceChange) {
       window.sidecar.onWorkspaceChange((uris) => {
+        const cleanUris = Array.isArray(uris) ? uris.filter((u) => typeof u === 'string' && u.trim()) : [];
+        state.hostRootPaths = cleanUris.map((u) => normalizePathForCompare(u)).filter(Boolean);
         if (!state.manualOverride) {
-          setWorkspacesFromUris(uris);
+          setWorkspacesFromUris(cleanUris);
+        } else {
+          updatePinButton();
         }
       });
     }

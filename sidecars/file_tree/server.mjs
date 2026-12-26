@@ -33,6 +33,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_TOKEN = process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || '';
 const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR?.trim() || '';
 const RECENT_FILE = DATA_DIR ? join(DATA_DIR, 'recent_workspaces.json') : '';
+const PINS_FILE = DATA_DIR ? join(DATA_DIR, 'conversation_pins.json') : '';
+const MAX_CONVERSATION_PINS = 200;
 const DEV_HOT_RELOAD = isGitCheckout() || process.env.AGY_BS_DEV === '1';
 const SERVER_BOOT_ID = String(Date.now());
 const FRONTEND_FILES = new Set(['index.html', 'app.js', 'styles.css', 'highlighter.js', 'md_wysiwyg.js']);
@@ -186,6 +188,88 @@ function recordRecentWorkspace(fsPath) {
     const next = [clean, ...list.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
     writeFileSync(RECENT_FILE, JSON.stringify(next, null, 2), 'utf-8');
   } catch {}
+}
+
+function isValidConvId(convId) {
+  return typeof convId === 'string' && /^[0-9a-zA-Z_-]+$/.test(convId);
+}
+
+function readConversationPinsMap() {
+  if (!PINS_FILE || !existsSync(PINS_FILE)) return {};
+  try {
+    const raw = JSON.parse(readFileSync(PINS_FILE, 'utf-8'));
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeConversationPinsMap(map) {
+  if (!PINS_FILE) return;
+  try {
+    mkdirSync(dirname(PINS_FILE), { recursive: true });
+    const entries = Object.entries(map)
+      .filter(([k, v]) => isValidConvId(k) && v && typeof v.path === 'string' && v.path.trim())
+      .sort((a, b) => (Number(b[1].pinnedAt) || 0) - (Number(a[1].pinnedAt) || 0))
+      .slice(0, MAX_CONVERSATION_PINS);
+    writeFileSync(PINS_FILE, JSON.stringify(Object.fromEntries(entries), null, 2), 'utf-8');
+  } catch {}
+}
+
+function getConversationPin(convId) {
+  if (!isValidConvId(convId)) return { pin: null, stalePath: '' };
+  const map = readConversationPinsMap();
+  const rec = map[convId];
+  if (!rec?.path) return { pin: null, stalePath: '' };
+  const fsPath = uriToFsPath(rec.path);
+  try {
+    if (fsPath && existsSync(fsPath) && statSync(fsPath).isDirectory()) {
+      return {
+        pin: {
+          path: fsPath,
+          uri: fsPathToUri(fsPath),
+          name: basename(fsPath) || fsPath,
+          pinnedAt: Number(rec.pinnedAt) || 0,
+        },
+        stalePath: '',
+      };
+    }
+  } catch {}
+  delete map[convId];
+  writeConversationPinsMap(map);
+  return { pin: null, stalePath: rec.path };
+}
+
+function setConversationPin(convId, inputPath) {
+  if (!isValidConvId(convId)) {
+    throw Object.assign(new Error('缺少有效的对话 ID，无法锁定到对话'), { status: 400 });
+  }
+  const fsPath = uriToFsPath(inputPath);
+  if (!fsPath || !existsSync(fsPath) || !statSync(fsPath).isDirectory()) {
+    throw Object.assign(new Error('目标目录不存在或不是有效目录'), { status: 404 });
+  }
+  const clean = resolve(fsPath);
+  const pinnedAt = Date.now();
+  const map = readConversationPinsMap();
+  map[convId] = { path: clean, pinnedAt };
+  writeConversationPinsMap(map);
+  watchers.touch(clean);
+  recordRecentWorkspace(clean);
+  return {
+    path: clean,
+    uri: fsPathToUri(clean),
+    name: basename(clean) || clean,
+    pinnedAt,
+  };
+}
+
+function clearConversationPin(convId) {
+  if (!isValidConvId(convId)) return false;
+  const map = readConversationPinsMap();
+  if (!(convId in map)) return false;
+  delete map[convId];
+  writeConversationPinsMap(map);
+  return true;
 }
 
 function jsonError(err) {
@@ -452,6 +536,27 @@ async function main() {
   }, 'POST');
 
   app.api('/api/recent', () => ({ recent: readRecentWorkspaces() }), 'POST');
+
+  // Conversation-level workspace pin APIs
+  app.api('/api/conversation-pin/get', (data = {}) => {
+    const convId = String(data.conversationId || app.config?.conversationId || '').trim();
+    return getConversationPin(convId);
+  }, 'POST');
+
+  app.api('/api/conversation-pin/set', (data = {}) => {
+    try {
+      const convId = String(data.conversationId || app.config?.conversationId || '').trim();
+      const pin = setConversationPin(convId, data.path || data.rootPath || data.rootUri || '');
+      return { ok: true, pin };
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/conversation-pin/clear', (data = {}) => {
+    const convId = String(data.conversationId || app.config?.conversationId || '').trim();
+    return { ok: true, cleared: clearConversationPin(convId) };
+  }, 'POST');
 
   // Git drawer APIs
   app.api('/api/git/overview', async (data = {}) => {
