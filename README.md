@@ -11,8 +11,8 @@
 
 <p align="center">
   <a href="#为什么选择-agy-better-sidebar">优点与特色</a> ·
+  <a href="#核心特色与使用场景">功能演示</a> ·
   <a href="#1-分钟快速安装">快速安装</a> ·
-  <a href="#怎么使用">怎么使用</a> ·
   <a href="#常用操作速查">快捷操作</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="https://github.com/Yunc-Huang/agy-better-sidebar/releases">下载安装包</a>
@@ -35,50 +35,7 @@
 
 ---
 
-## 1 分钟快速安装
-
-**环境要求**：Antigravity Desktop + **Node.js >= 22.5**（推荐 Node 24；仅「Git 面板」需要系统已装 Git）。
-
-### 第 1 步：下载并解压
-
-前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.3.1.zip`），解压到任意临时文件夹。
-
-### 第 2 步：运行一键安装脚本
-
-在解压出来的文件夹中，按你的系统执行对应命令：
-
-- **Windows（PowerShell）**：右键 `install.ps1` →「使用 PowerShell 运行」，或在终端执行：
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\install.ps1
-  ```
-- **macOS / Linux**：在终端执行：
-  ```bash
-  bash ./install.sh
-  ```
-
-<details>
-<summary>或者手动复制安装（点击展开）</summary>
-
-将解压后的 `workspace-file-tree` 文件夹整体复制到 Antigravity 全局插件目录：
-
-- **Windows**：`%USERPROFILE%\.gemini\config\plugins\workspace-file-tree`
-- **macOS / Linux**：`~/.gemini/config/plugins/workspace-file-tree`
-
-确认该目录内直接包含 `plugin.json`、`assets/`、`sidecars/`（不要多套一层 `workspace-file-tree` 文件夹）。
-
-</details>
-
-### 第 3 步：在 Antigravity 中打开
-
-1. **重启 Antigravity**（确保新安装的插件被加载）。
-2. 在左侧栏进入 **Customizations / 插件管理**，确认 **agy-better-sidebar** 开关已打开。
-3. 回到任意对话，点击右侧栏右上角的 **`＋` → `插件` → `agy-better-sidebar`**，侧栏工作台就会出现并自动同步当前项目目录。
-
-> 更多安装细节见 [STARTUP.md](STARTUP.md)。
-
----
-
-## 怎么使用
+## 核心特色与使用场景
 
 打开 `agy-better-sidebar` 后，它会自动跟随当前对话所属的工作区（支持多根目录）；如果想临时浏览电脑里其他目录，点右上角 **「目录」** 输入路径回车即可（会自动记住最近访问记录）。
 
@@ -127,6 +84,49 @@
 
 - **本轮文件追踪**：点击底部 **「本轮文件」** 标签，自动列出当前对话中 AI 操作过的所有文件，支持按 **全部 / 写入 / 编辑 / 读取** 筛选，并显示操作时间与文件大小，点击即可立刻打开复查。
 - **全局实时搜索**：在顶部搜索框输入关键词，立即跨目录匹配文件名与路径（自动跳过 `.git`、`node_modules` 等目录）。
+
+---
+
+## 1 分钟快速安装
+
+**环境要求**：Antigravity Desktop + **Node.js >= 22.5**（推荐 Node 24；仅「Git 面板」需要系统已装 Git）。
+
+### 第 1 步：下载并解压
+
+前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.3.1.zip`），解压到任意临时文件夹。
+
+### 第 2 步：运行一键安装脚本
+
+在解压出来的文件夹中，按你的系统执行对应命令：
+
+- **Windows（PowerShell）**：右键 `install.ps1` →「使用 PowerShell 运行」，或在终端执行：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\install.ps1
+  ```
+- **macOS / Linux**：在终端执行：
+  ```bash
+  bash ./install.sh
+  ```
+
+<details>
+<summary>或者手动复制安装（点击展开）</summary>
+
+将解压后的 `workspace-file-tree` 文件夹整体复制到 Antigravity 全局插件目录：
+
+- **Windows**：`%USERPROFILE%\.gemini\config\plugins\workspace-file-tree`
+- **macOS / Linux**：`~/.gemini/config/plugins/workspace-file-tree`
+
+确认该目录内直接包含 `plugin.json`、`assets/`、`sidecars/`（不要多套一层 `workspace-file-tree` 文件夹）。
+
+</details>
+
+### 第 3 步：在 Antigravity 中打开
+
+1. **重启 Antigravity**（确保新安装的插件被加载）。
+2. 在左侧栏进入 **Customizations / 插件管理**，确认 **agy-better-sidebar** 开关已打开。
+3. 回到任意对话，点击右侧栏右上角的 **`＋` → `插件` → `agy-better-sidebar`**，侧栏工作台就会出现并自动同步当前项目目录。
+
+> 更多安装细节见 [STARTUP.md](STARTUP.md)。
 
 ---
 
