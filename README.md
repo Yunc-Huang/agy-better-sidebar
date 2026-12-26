@@ -97,7 +97,7 @@
 
 ### 第 1 步：下载并解压
 
-前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.3.1.zip`），解压到任意临时文件夹。
+前往 [GitHub Releases](https://github.com/Yunc-Huang/agy-better-sidebar/releases) 下载最新版本的压缩包（例如 `workspace-file-tree-v1.4.0.zip`），解压到任意临时文件夹。
 
 ### 第 2 步：运行一键安装脚本
 
