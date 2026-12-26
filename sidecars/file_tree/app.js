@@ -43,7 +43,7 @@ const state = {
   modalSubmit: null,
   // Layout
   horizontalSplit: false,
-  manualLayout: false,
+  lastAutoWide: false,
   previewMaximized: false,
   // Bottom drawer (Git + 本轮文件)
   drawerCollapsed: false,
@@ -1908,10 +1908,9 @@ function wireEvents() {
 
   els.btnToggleLayout.addEventListener('click', () => {
     const nextHorizontal = !state.horizontalSplit;
-    state.manualLayout = true;
     state.horizontalSplit = nextHorizontal;
     applyLayout();
-    showToast(nextHorizontal ? '已临时切换为左右分栏' : '已临时切换为上下分栏');
+    showToast(nextHorizontal ? '已切换为左右分栏（跨阈值时仍自动适配）' : '已切换为上下分栏（跨阈值时仍自动适配）');
   });
 
   els.btnSettings.addEventListener('click', openSettings);
@@ -1940,7 +1939,7 @@ function wireEvents() {
 
   els.settingLayoutMode.addEventListener('change', () => {
     state.layoutMode = els.settingLayoutMode.value;
-    state.manualLayout = false;
+    state.lastAutoWide = window.innerWidth >= 560;
     state.horizontalSplit = resolveHorizontalSplit();
     saveSettings();
     applyLayout();
@@ -1972,8 +1971,10 @@ function wireEvents() {
   });
 
   window.addEventListener('resize', () => {
-    if (state.layoutMode === 'auto' && !state.manualLayout) {
-      const wide = resolveHorizontalSplit();
+    if (state.layoutMode !== 'auto') return;
+    const wide = window.innerWidth >= 560;
+    if (wide !== state.lastAutoWide) {
+      state.lastAutoWide = wide;
       if (wide !== state.horizontalSplit) {
         state.horizontalSplit = wide;
         applyLayout();
@@ -2130,6 +2131,7 @@ async function bootstrapWorkspaces() {
 async function init() {
   try {
     loadSettings();
+    state.lastAutoWide = window.innerWidth >= 560;
     state.horizontalSplit = resolveHorizontalSplit();
     syncSettingsControls();
     wireEvents();
