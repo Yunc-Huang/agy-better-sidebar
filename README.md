@@ -12,7 +12,7 @@
 <p align="center">
   <a href="#为什么选择-agy-better-sidebar">优点与特色</a> ·
   <a href="#核心特色与使用场景">功能演示</a> ·
-  <a href="#1-分钟快速安装">快速安装</a> ·
+  <a href="#30-秒快速安装">快速安装</a> ·
   <a href="#常用操作速查">快捷操作</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="https://github.com/Yunc-Huang/agy-better-sidebar/releases">下载安装包</a>
@@ -91,7 +91,7 @@
 
 ---
 
-## 1 分钟快速安装
+## 30 秒快速安装
 
 **环境要求**：Antigravity Desktop + **Node.js >= 22.5**（推荐 Node 24；仅「Git 面板」需要系统已装 Git）。
 
@@ -172,5 +172,4 @@
 ## 致谢与许可证
 
 - **致谢**：本插件的许多功能设计与交互形态参考了 [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar)，在此向原作者致谢。
-- **更新日志**：完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 - **许可证**：本项目采用 [MIT](LICENSE) 许可证。
