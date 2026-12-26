@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
@@ -32,6 +32,80 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_TOKEN = process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || '';
 const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR?.trim() || '';
 const RECENT_FILE = DATA_DIR ? join(DATA_DIR, 'recent_workspaces.json') : '';
+const SERVER_BOOT_ID = String(Date.now());
+const FRONTEND_FILES = new Set(['index.html', 'app.js', 'styles.css', 'highlighter.js', 'md_wysiwyg.js']);
+let uiRev = 1;
+
+function fileStatSig(absPath) {
+  try {
+    const st = statSync(absPath);
+    return `${st.size}:${Math.trunc(st.mtimeMs)}`;
+  } catch {
+    return '';
+  }
+}
+
+function startSelfWatcher(onBackendChange) {
+  const sigCache = new Map();
+  let uiTimer = null;
+  let backendTimer = null;
+  let watcher = null;
+
+  const snapshotFile = (name) => {
+    const p = join(__dirname, name);
+    sigCache.set(name, fileStatSig(p));
+  };
+
+  for (const name of FRONTEND_FILES) snapshotFile(name);
+  for (const name of ['server.mjs', 'fs_service.mjs', 'git_service.mjs', 'turn_files_service.mjs']) {
+    snapshotFile(name);
+  }
+
+  try {
+    watcher = watch(__dirname, { recursive: false }, (_eventType, filename) => {
+      const name = String(filename || '');
+      if (!name) return;
+      const abs = join(__dirname, name);
+
+      if (FRONTEND_FILES.has(name)) {
+        if (uiTimer) clearTimeout(uiTimer);
+        uiTimer = setTimeout(() => {
+          uiTimer = null;
+          const next = fileStatSig(abs);
+          const prev = sigCache.get(name) || '';
+          if (next && next !== prev) {
+            sigCache.set(name, next);
+            uiRev += 1;
+          }
+        }, 250);
+        uiTimer.unref?.();
+        return;
+      }
+
+      if (/\.mjs$/i.test(name)) {
+        if (backendTimer) clearTimeout(backendTimer);
+        backendTimer = setTimeout(() => {
+          backendTimer = null;
+          const next = fileStatSig(abs);
+          const prev = sigCache.get(name) || '';
+          if (next && next !== prev) {
+            sigCache.set(name, next);
+            onBackendChange(name);
+          }
+        }, 500);
+        backendTimer.unref?.();
+      }
+    });
+    watcher.on('error', () => {});
+    watcher.unref?.();
+  } catch {}
+
+  return () => {
+    if (uiTimer) clearTimeout(uiTimer);
+    if (backendTimer) clearTimeout(backendTimer);
+    try { watcher?.close(); } catch {}
+  };
+}
 
 const watchers = new WorkspaceWatcherPool();
 
@@ -242,7 +316,7 @@ async function main() {
       const fsPath = uriToFsPath(r);
       if (fsPath) states[r] = watchers.touch(fsPath);
     }
-    return { states };
+    return { states, uiVersion: `${SERVER_BOOT_ID}-${uiRev}` };
   }, 'POST');
 
   app.api('/api/preview', (data = {}) => {
@@ -484,11 +558,20 @@ async function main() {
 
   await ready;
 
+  let shuttingDown = false;
+  let stopSelfWatcher = () => {};
   const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    stopSelfWatcher();
     watchers.closeAll();
     try { await app.close(); } catch {}
     process.exit(0);
   };
+  stopSelfWatcher = startSelfWatcher((changedFile) => {
+    try { console.error(`[agy-better-sidebar] ${changedFile} changed, exiting for host restart...`); } catch {}
+    shutdown();
+  });
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 }

@@ -22,6 +22,8 @@ const state = {
   expanded: new Set(),
   // Watch revisions per rootPath
   watchRevs: new Map(),
+  uiVersion: '',
+  _reloadHintShown: false,
   // Flattened visible rows for keyboard navigation
   visibleRows: [],
   // Selection & Preview
@@ -641,9 +643,24 @@ async function refreshExpandedDirs({ spin = false } = {}) {
 async function pollWatchVersions() {
   if (document.visibilityState !== 'visible' || state.roots.length === 0) return;
   try {
-    const { states } = await apiPost('/api/watch-version', {
+    const { states, uiVersion } = await apiPost('/api/watch-version', {
       roots: state.roots.map((r) => r.path),
     });
+    if (uiVersion) {
+      if (!state.uiVersion) {
+        state.uiVersion = uiVersion;
+      } else if (uiVersion !== state.uiVersion) {
+        if (state.isEditing && state.editorDirty) {
+          if (!state._reloadHintShown) {
+            state._reloadHintShown = true;
+            showToast('检测到插件已更新，保存后刷新页面即可生效');
+          }
+        } else {
+          window.location.reload();
+          return;
+        }
+      }
+    }
     let changed = false;
     let anyLive = false;
     for (const r of state.roots) {
