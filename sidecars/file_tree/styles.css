@@ -1,5 +1,5 @@
 :root {
-  --ft-bg: var(--background, #ffffff);
+  --ft-bg: var(--background, #f5f5f5);
   --ft-fg: var(--foreground, #24292f);
   --ft-muted-fg: var(--muted-foreground, #6e7781);
   --ft-border: var(--border, color-mix(in srgb, var(--ft-fg) 12%, transparent));

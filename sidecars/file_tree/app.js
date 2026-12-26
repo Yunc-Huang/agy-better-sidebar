@@ -652,6 +652,23 @@ async function refreshExpandedDirs({ spin = false } = {}) {
   }
 }
 
+const THEME_CACHE_KEY = 'agy_bs_theme_vars_v1';
+const THEME_VAR_NAMES = ['--background', '--foreground', '--muted-foreground', '--border', '--primary', '--card'];
+
+function snapshotThemeVars() {
+  try {
+    const cs = getComputedStyle(document.documentElement);
+    const saved = {};
+    for (const k of THEME_VAR_NAMES) {
+      const v = cs.getPropertyValue(k).trim();
+      if (v) saved[k] = v;
+    }
+    if (saved['--background']) {
+      sessionStorage.setItem(THEME_CACHE_KEY, JSON.stringify(saved));
+    }
+  } catch {}
+}
+
 async function pollWatchVersions() {
   if (document.visibilityState !== 'visible' || state.roots.length === 0) return;
   try {
@@ -661,6 +678,7 @@ async function pollWatchVersions() {
     if (uiVersion) {
       if (!state.uiVersion) {
         state.uiVersion = uiVersion;
+        snapshotThemeVars();
       } else if (uiVersion !== state.uiVersion) {
         if (state.isEditing && state.editorDirty) {
           if (!state._reloadHintShown) {
@@ -668,6 +686,7 @@ async function pollWatchVersions() {
             showToast('检测到插件已更新，保存后刷新页面即可生效');
           }
         } else {
+          snapshotThemeVars();
           window.location.reload();
           return;
         }
