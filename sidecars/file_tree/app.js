@@ -7,6 +7,9 @@ const state = {
   roots: [],
   manualOverride: false,
   recent: [],
+  rootHistory: [],
+  rootHistoryIndex: -1,
+  _navigatingHistory: false,
   // Preferences
   showHidden: true,
   compactFolders: true,
@@ -60,6 +63,8 @@ const $ = (id) => document.getElementById(id);
 const els = {
   searchInput: $('search-input'),
   searchClear: $('search-clear'),
+  btnGoBack: $('btn-go-back'),
+  btnGoForward: $('btn-go-forward'),
   btnGoParent: $('btn-go-parent'),
   btnNewFile: $('btn-new-file'),
   btnNewFolder: $('btn-new-folder'),
@@ -434,12 +439,58 @@ function getParentDirPath(fsPath) {
   return stripped.slice(0, idx);
 }
 
-function updateGoParentBtn() {
-  if (!els.btnGoParent) return;
+function updateNavButtons() {
   const root = state.roots[0];
-  const parent = root ? getParentDirPath(root.path) : '';
-  els.btnGoParent.disabled = !parent;
-  els.btnGoParent.title = parent ? `返回上级目录 (${parent})` : '返回上级目录（不可用）';
+  if (els.btnGoParent) {
+    const parent = root ? getParentDirPath(root.path) : '';
+    els.btnGoParent.disabled = !parent;
+    els.btnGoParent.title = parent ? `前往上级目录 (${parent})` : '前往上级目录（不可用）';
+  }
+  if (els.btnGoBack) {
+    const canBack = state.rootHistoryIndex > 0;
+    els.btnGoBack.disabled = !canBack;
+    els.btnGoBack.title = canBack
+      ? `后退 (${state.rootHistory[state.rootHistoryIndex - 1]})`
+      : '后退（无历史目录）';
+  }
+  if (els.btnGoForward) {
+    const canFwd = state.rootHistoryIndex >= 0 && state.rootHistoryIndex < state.rootHistory.length - 1;
+    els.btnGoForward.disabled = !canFwd;
+    els.btnGoForward.title = canFwd
+      ? `前进 (${state.rootHistory[state.rootHistoryIndex + 1]})`
+      : '前进（无后续目录）';
+  }
+}
+
+function recordRootHistory(fsPath) {
+  const clean = String(fsPath || '').trim();
+  if (!clean) return;
+  const cur = state.rootHistoryIndex >= 0 ? state.rootHistory[state.rootHistoryIndex] : '';
+  if (cur && cur.toLowerCase() === clean.toLowerCase()) return;
+  state.rootHistory = state.rootHistory.slice(0, state.rootHistoryIndex + 1);
+  state.rootHistory.push(clean);
+  if (state.rootHistory.length > 50) {
+    state.rootHistory.shift();
+  }
+  state.rootHistoryIndex = state.rootHistory.length - 1;
+}
+
+async function navigateRootHistory(delta) {
+  const nextIdx = state.rootHistoryIndex + delta;
+  if (nextIdx < 0 || nextIdx >= state.rootHistory.length) return;
+  const prevIdx = state.rootHistoryIndex;
+  const targetPath = state.rootHistory[nextIdx];
+  state.rootHistoryIndex = nextIdx;
+  state._navigatingHistory = true;
+  try {
+    const ok = await openManualRoot(targetPath);
+    if (!ok) {
+      state.rootHistoryIndex = prevIdx;
+    }
+  } finally {
+    state._navigatingHistory = false;
+    updateNavButtons();
+  }
 }
 
 async function openParentDirectory(rootPath) {
@@ -493,7 +544,7 @@ async function setWorkspacesFromUris(uris, { fromManual = false } = {}) {
     if (nextRoots.length > 0) {
       await loadInitialRoots();
     } else {
-      updateGoParentBtn();
+      updateNavButtons();
       renderTree();
       updateStatus();
     }
@@ -525,7 +576,10 @@ async function loadInitialRoots() {
     }
   }
   state.roots = resolved;
-  updateGoParentBtn();
+  if (resolved[0]?.path && !state._navigatingHistory) {
+    recordRootHistory(resolved[0].path);
+  }
+  updateNavButtons();
   renderTree();
   updateStatus();
   refreshDrawerData();
@@ -1433,7 +1487,7 @@ function showContextMenu(x, y, row) {
     if (row.isRoot) {
       const parent = getParentDirPath(row.absPath);
       if (parent) {
-        items.push({ label: '打开上级目录', action: () => openParentDirectory(row.absPath) });
+        items.push({ label: '前往上级目录', action: () => openParentDirectory(row.absPath) });
       }
     } else {
       items.push({ label: '设为工作区打开', action: () => openManualRoot(row.absPath) });
@@ -1565,7 +1619,7 @@ function openRenameModal(row) {
 /* ==================== Manual Root Switch ==================== */
 async function openManualRoot(inputPath) {
   const p = String(inputPath || '').trim();
-  if (!p) return;
+  if (!p) return false;
   try {
     const data = await apiPost('/api/validate-root', { path: p });
     state.manualOverride = true;
@@ -1574,8 +1628,10 @@ async function openManualRoot(inputPath) {
     els.manualBar.hidden = true;
     await setWorkspacesFromUris([data.workspace.uri], { fromManual: true });
     showToast(`已打开 ${data.workspace.name}`);
+    return true;
   } catch (err) {
     showToast(err.message);
+    return false;
   }
 }
 
@@ -1723,6 +1779,14 @@ function wireEvents() {
     els.searchInput.value = '';
     runSearch('');
     els.searchInput.focus();
+  });
+
+  els.btnGoBack.addEventListener('click', () => {
+    navigateRootHistory(-1);
+  });
+
+  els.btnGoForward.addEventListener('click', () => {
+    navigateRootHistory(1);
   });
 
   els.btnGoParent.addEventListener('click', () => {

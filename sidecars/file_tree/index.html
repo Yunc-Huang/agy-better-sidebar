@@ -28,12 +28,27 @@
       </div>
       <div class="toolbar-row toolbar-actions">
         <div class="btn-group">
-          <button id="btn-go-parent" type="button" class="icon-btn" title="返回上级目录" disabled>
+          <button id="btn-go-back" type="button" class="icon-btn" title="后退（上一个目录）" disabled>
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12.5 8h-9"/>
+              <path d="M7.3 4.2 3.5 8l3.8 3.8"/>
+            </svg>
+          </button>
+          <button id="btn-go-forward" type="button" class="icon-btn" title="前进（下一个目录）" disabled>
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 8h9"/>
+              <path d="M8.7 4.2 12.5 8l-3.8 3.8"/>
+            </svg>
+          </button>
+          <button id="btn-go-parent" type="button" class="icon-btn" title="前往上级目录" disabled>
             <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M8 12.5V3.5"/>
               <path d="M4.2 7.3 8 3.5l3.8 3.8"/>
             </svg>
           </button>
+        </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <div class="btn-group">
           <button id="btn-new-file" type="button" class="icon-btn" title="新建文件">
             <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V5.5L9.5 2Z"/>
