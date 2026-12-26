@@ -1970,6 +1970,121 @@ html, body {
   flex-direction: column;
   height: 100%;
   min-height: 140px;
+  overflow: hidden;
+  background: var(--ft-bg);
+}
+
+.editor-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background: var(--ft-bg);
+}
+
+.editor-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.editor-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ft-fg) 18%, transparent);
+  border-radius: 99px;
+}
+
+.editor-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ft-fg) 30%, transparent);
+}
+
+.editor-stage {
+  display: inline-grid;
+  grid-template-columns: minmax(100%, max-content);
+  grid-template-rows: minmax(100%, max-content);
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  position: relative;
+}
+
+.editor-stage.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+.editor-highlight,
+.editor-textarea.editor-overlay {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  outline: none;
+  box-sizing: border-box;
+  font-family: var(--ft-mono);
+  font-size: 12.5px;
+  font-weight: 400;
+  font-style: normal;
+  font-variant-ligatures: none;
+  font-kerning: none;
+  line-height: 1.55;
+  letter-spacing: 0;
+  word-spacing: 0;
+  tab-size: 2;
+  -moz-tab-size: 2;
+  text-indent: 0;
+  text-transform: none;
+  text-rendering: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+.editor-stage.wrap .editor-highlight,
+.editor-stage.wrap .editor-textarea.editor-overlay {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.editor-highlight {
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+  color: var(--ft-fg);
+  overflow: visible;
+  z-index: 1;
+}
+
+.editor-stage.wrap .editor-highlight {
+  overflow: hidden;
+}
+
+.editor-highlight code {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-variant-ligatures: inherit;
+  font-kerning: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  tab-size: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+  background: transparent;
+}
+
+/* Lock metrics inside highlighted overlay so tokens never drift horizontally */
+.editor-highlight .hl-kw {
+  font-weight: 400;
+}
+
+.editor-highlight .hl-cmt {
+  font-style: normal;
 }
 
 .editor-textarea {
@@ -1984,6 +2099,7 @@ html, body {
   color: var(--ft-fg);
   font-family: var(--ft-mono);
   font-size: 12.5px;
+  font-variant-ligatures: none;
   line-height: 1.55;
   tab-size: 2;
   white-space: pre;
@@ -1992,7 +2108,28 @@ html, body {
 
 .editor-textarea.wrap {
   white-space: pre-wrap;
+  overflow-wrap: break-word;
   word-break: break-word;
+}
+
+.editor-textarea.editor-overlay {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--ft-fg);
+  z-index: 2;
+}
+
+.editor-textarea.editor-overlay::selection {
+  background: color-mix(in srgb, var(--ft-accent) 28%, transparent);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .dirty-dot {

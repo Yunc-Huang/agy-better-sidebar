@@ -1360,6 +1360,249 @@ function renderPreviewHeaderOnly() {
   els.btnCopyPreview.hidden = !(data.kind === 'text' || data.kind === 'markdown');
 }
 
+const MAX_HIGHLIGHT_EDIT_BYTES = 150 * 1024;
+const MAX_HIGHLIGHT_EDIT_LINES = 2500;
+
+function renderHighlightedCodeHtml(text, ext) {
+  const normalized = String(text ?? '').replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  const highlighted = window.ftHighlighter?.highlightLines
+    ? window.ftHighlighter.highlightLines(lines, ext || '')
+    : lines.map((l) => escapeHtml(l));
+  // Preserve exact line height for empty lines without injecting extra horizontal spaces on middle lines;
+  // only pad a trailing empty line so <pre> never collapses the final newline height.
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] === '') {
+      highlighted[i] = i === lines.length - 1 ? ' ' : '';
+    }
+  }
+  return highlighted.join('\n');
+}
+
+function insertTextPreservingUndo(ta, text) {
+  ta.focus();
+  try {
+    if (document.execCommand && document.execCommand('insertText', false, text)) {
+      return;
+    }
+  } catch {}
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  if (typeof ta.setRangeText === 'function') {
+    ta.setRangeText(text, start, end, 'end');
+  } else {
+    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = start + text.length;
+  }
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function createCodeEditorElement({ value, ext, wrapLines, onChange, onSave }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'editor-wrap';
+
+  const textStr = String(value ?? '');
+  const lineCount = textStr ? textStr.split(/\r?\n/).length : 1;
+  const byteSize = textStr.length * 2;
+  const lang = window.ftHighlighter?.detectLang ? window.ftHighlighter.detectLang(ext || '') : 'plain';
+  const overLimit = byteSize > MAX_HIGHLIGHT_EDIT_BYTES || lineCount > MAX_HIGHLIGHT_EDIT_LINES;
+  const useHighlight = Boolean(window.ftHighlighter?.highlightLines && lang !== 'plain' && !overLimit);
+
+  if (overLimit && lang !== 'plain') {
+    showToast('文件较大，编辑模式已自动切换为纯文本以保证流畅');
+  }
+
+  const ta = document.createElement('textarea');
+  ta.spellcheck = false;
+  ta.setAttribute('autocomplete', 'off');
+  ta.setAttribute('autocorrect', 'off');
+  ta.setAttribute('autocapitalize', 'off');
+  ta.value = textStr;
+
+  const wireCommonKeys = (afterEdit) => {
+    ta.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        onSave();
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        insertTextPreservingUndo(ta, '  ');
+        afterEdit?.();
+      }
+    });
+  };
+
+  if (!useHighlight) {
+    ta.className = `editor-textarea${wrapLines ? ' wrap' : ''}`;
+    ta.addEventListener('input', () => onChange(ta.value));
+    wireCommonKeys();
+    wrap.appendChild(ta);
+    return { element: wrap, textarea: ta, highlighted: false };
+  }
+
+  const scroll = document.createElement('div');
+  scroll.className = 'editor-scroll';
+
+  const stage = document.createElement('div');
+  stage.className = `editor-stage${wrapLines ? ' wrap' : ''}`;
+
+  const pre = document.createElement('pre');
+  pre.className = 'editor-highlight';
+  pre.setAttribute('aria-hidden', 'true');
+  const codeEl = document.createElement('code');
+  codeEl.innerHTML = renderHighlightedCodeHtml(textStr, ext);
+  pre.appendChild(codeEl);
+
+  ta.className = 'editor-textarea editor-overlay';
+
+  let rafId = 0;
+  let lastRendered = textStr;
+  const syncHighlightNow = () => {
+    rafId = 0;
+    const cur = ta.value;
+    if (cur === lastRendered) return;
+    lastRendered = cur;
+    codeEl.innerHTML = renderHighlightedCodeHtml(cur, ext);
+  };
+
+  const scheduleHighlight = () => {
+    if (rafId) return;
+    rafId = requestAnimationFrame(syncHighlightNow);
+  };
+
+  // Guard against any browser attempt to scroll the inner overlay textarea directly
+  ta.addEventListener('scroll', () => {
+    if (ta.scrollTop !== 0) {
+      scroll.scrollTop += ta.scrollTop;
+      ta.scrollTop = 0;
+    }
+    if (ta.scrollLeft !== 0) {
+      scroll.scrollLeft += ta.scrollLeft;
+      ta.scrollLeft = 0;
+    }
+  });
+
+  // Keep caret inside the outer scroll viewport on typing or cursor navigation
+  let mirrorEl = null;
+  const ensureCaretVisible = () => {
+    if (!scroll.isConnected) return;
+    const pos = ta.selectionEnd ?? ta.selectionStart ?? 0;
+    const before = ta.value.slice(0, pos);
+    const cs = getComputedStyle(ta);
+    const lineHeight = parseFloat(cs.lineHeight) || 19.375;
+    const padTop = parseFloat(cs.paddingTop) || 10;
+    const padLeft = parseFloat(cs.paddingLeft) || 12;
+
+    let caretTop = padTop;
+    let caretLeft = padLeft;
+
+    if (!wrapLines) {
+      const nlIdx = before.lastIndexOf('\n');
+      const row = before.split('\n').length - 1;
+      caretTop = padTop + row * lineHeight;
+      const colText = nlIdx === -1 ? before : before.slice(nlIdx + 1);
+      // Estimate x only when horizontally scrollable
+      if (scroll.scrollWidth > scroll.clientWidth) {
+        if (!mirrorEl) {
+          mirrorEl = document.createElement('span');
+          mirrorEl.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;white-space:pre;';
+          document.body.appendChild(mirrorEl);
+        }
+        mirrorEl.style.font = cs.font;
+        mirrorEl.style.fontVariantLigatures = 'none';
+        mirrorEl.style.tabSize = cs.tabSize;
+        mirrorEl.textContent = colText;
+        caretLeft = padLeft + mirrorEl.getBoundingClientRect().width;
+      }
+    } else {
+      // Exact wrapped caret measurement via a matching hidden mirror box
+      if (!mirrorEl) {
+        mirrorEl = document.createElement('div');
+        mirrorEl.style.cssText = 'position:fixed;top:-99999px;left:-99999px;visibility:hidden;pointer-events:none;box-sizing:border-box;';
+        document.body.appendChild(mirrorEl);
+      }
+      mirrorEl.style.width = `${ta.clientWidth}px`;
+      mirrorEl.style.padding = cs.padding;
+      mirrorEl.style.font = cs.font;
+      mirrorEl.style.fontVariantLigatures = 'none';
+      mirrorEl.style.lineHeight = cs.lineHeight;
+      mirrorEl.style.letterSpacing = cs.letterSpacing;
+      mirrorEl.style.tabSize = cs.tabSize;
+      mirrorEl.style.whiteSpace = 'pre-wrap';
+      mirrorEl.style.overflowWrap = 'break-word';
+      mirrorEl.style.wordBreak = 'break-word';
+      mirrorEl.textContent = before;
+      const marker = document.createElement('span');
+      marker.textContent = '\u200b';
+      mirrorEl.appendChild(marker);
+      caretTop = marker.offsetTop;
+    }
+
+    const viewTop = scroll.scrollTop;
+    const viewBottom = viewTop + scroll.clientHeight;
+    const marginY = lineHeight * 1.2;
+    if (caretTop < viewTop + padTop) {
+      scroll.scrollTop = Math.max(0, caretTop - padTop);
+    } else if (caretTop + lineHeight > viewBottom - 8) {
+      scroll.scrollTop = caretTop + marginY - scroll.clientHeight;
+    }
+
+    if (!wrapLines && scroll.scrollWidth > scroll.clientWidth) {
+      const viewLeft = scroll.scrollLeft;
+      const viewRight = viewLeft + scroll.clientWidth;
+      if (caretLeft < viewLeft + padLeft) {
+        scroll.scrollLeft = Math.max(0, caretLeft - padLeft - 16);
+      } else if (caretLeft > viewRight - 24) {
+        scroll.scrollLeft = caretLeft - scroll.clientWidth + 32;
+      }
+    }
+  };
+
+  ta.addEventListener('input', () => {
+    scheduleHighlight();
+    onChange(ta.value);
+    requestAnimationFrame(ensureCaretVisible);
+  });
+
+  ta.addEventListener('compositionend', () => {
+    syncHighlightNow();
+    onChange(ta.value);
+    requestAnimationFrame(ensureCaretVisible);
+  });
+
+  ta.addEventListener('keyup', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Enter'].includes(e.key)) {
+      ensureCaretVisible();
+    }
+  });
+
+  wireCommonKeys(() => {
+    syncHighlightNow();
+    requestAnimationFrame(ensureCaretVisible);
+  });
+
+  // Clean up detached mirror node if editor is replaced
+  const cleanupObserver = new MutationObserver(() => {
+    if (!wrap.isConnected) {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (mirrorEl) {
+        mirrorEl.remove();
+        mirrorEl = null;
+      }
+      cleanupObserver.disconnect();
+    }
+  });
+  cleanupObserver.observe(els.previewBody, { childList: true });
+
+  stage.appendChild(pre);
+  stage.appendChild(ta);
+  scroll.appendChild(stage);
+  wrap.appendChild(scroll);
+  return { element: wrap, textarea: ta, highlighted: true };
+}
+
 function renderPreview() {
   if (!state.preview) return;
   const { rootPath, relPath, data } = state.preview;
@@ -1412,37 +1655,36 @@ function renderPreview() {
       return;
     }
 
-    const wrap = document.createElement('div');
-    wrap.className = 'editor-wrap';
-    const ta = document.createElement('textarea');
-    ta.className = `editor-textarea${state.wrapLines ? ' wrap' : ''}`;
-    ta.spellcheck = false;
-    ta.value = state.editorDraft;
-    ta.addEventListener('input', () => {
-      state.editorDraft = ta.value;
-      state.editorDirty = state.editorDraft !== (data.content || '');
-      renderPreviewHeaderOnly();
-    });
-    ta.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        saveCurrentFile();
-        return;
-      }
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const start = ta.selectionStart;
-        const end = ta.selectionEnd;
-        ta.value = ta.value.slice(0, start) + '  ' + ta.value.slice(end);
-        ta.selectionStart = ta.selectionEnd = start + 2;
-        state.editorDraft = ta.value;
+    const prevTa = els.previewBody.querySelector('.editor-textarea');
+    const prevScrollEl = els.previewBody.querySelector('.editor-scroll') || prevTa;
+    const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+    const savedScrollLeft = prevScrollEl ? prevScrollEl.scrollLeft : 0;
+    const savedSelStart = prevTa ? prevTa.selectionStart : null;
+    const savedSelEnd = prevTa ? prevTa.selectionEnd : null;
+
+    const editor = createCodeEditorElement({
+      value: state.editorDraft,
+      ext: data.ext || '',
+      wrapLines: state.wrapLines,
+      onChange: (nextVal) => {
+        state.editorDraft = nextVal;
         state.editorDirty = state.editorDraft !== (data.content || '');
         renderPreviewHeaderOnly();
+      },
+      onSave: () => saveCurrentFile(),
+    });
+    els.previewBody.replaceChildren(editor.element);
+    requestAnimationFrame(() => {
+      editor.textarea.focus();
+      if (savedSelStart != null && savedSelEnd != null) {
+        try { editor.textarea.setSelectionRange(savedSelStart, savedSelEnd); } catch {}
+      }
+      const nextScrollEl = els.previewBody.querySelector('.editor-scroll') || editor.textarea;
+      if (nextScrollEl) {
+        nextScrollEl.scrollTop = savedScrollTop;
+        nextScrollEl.scrollLeft = savedScrollLeft;
       }
     });
-    wrap.appendChild(ta);
-    els.previewBody.replaceChildren(wrap);
-    requestAnimationFrame(() => ta.focus());
     return;
   }
 
