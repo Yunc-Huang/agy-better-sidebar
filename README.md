@@ -151,7 +151,7 @@
 
 - **菜单里看不到 `agy-better-sidebar`**：请确认插件路径为 `~/.gemini/config/plugins/workspace-file-tree/plugin.json`（避免解压时多套了一层文件夹），并**重启 Antigravity**。
 - **「本轮文件」面板没有数据或提示找不到 `node`**：在终端运行 `node -v`，确认 Node.js 版本为 `v22.5+`（推荐 v24）且已加入系统 `PATH`。
-- **排查运行异常**：Sidecar 日志位于 `~/.gemini/antigravity/sidecar_data/workspace-file-tree/file_tree/logs/sidecar.log`。
+- **排查运行异常**：Sidecar 日志位于 `~/.gemini/antigravity/sidecar_data/agy-better-sidebar/file_tree/logs/sidecar.log`。
 
 ---
 
