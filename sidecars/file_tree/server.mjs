@@ -24,6 +24,7 @@ import {
   gitCommitFiles,
   gitStageFile,
   gitUnstageFile,
+  gitWorkingFileDiff,
 } from './git_service.mjs';
 import { readTurnFiles } from './turn_files_service.mjs';
 
@@ -434,6 +435,19 @@ async function main() {
         rootPath: data.rootPath || data.rootUri || '',
         hash: data.hash || '',
         relPath: data.relPath || data.path || '',
+      });
+    } catch (err) {
+      return jsonError(err);
+    }
+  }, 'POST');
+
+  app.api('/api/git/working-diff', async (data = {}) => {
+    try {
+      return await gitWorkingFileDiff({
+        rootPath: data.rootPath || data.rootUri || '',
+        relPath: data.relPath || data.path || '',
+        staged: Boolean(data.staged),
+        untracked: Boolean(data.untracked),
       });
     } catch (err) {
       return jsonError(err);

@@ -47,8 +47,10 @@ const state = {
   gitData: null,
   expandedCommitHash: '',
   expandedCommitFileKey: '',
+  expandedChangePath: '',
   commitFilesCache: new Map(),
   commitDiffCache: new Map(),
+  changeDiffCache: new Map(),
   tfFilter: 'all',
   turnFilesData: null,
 };
@@ -2005,12 +2007,52 @@ async function refreshGit() {
     }
   }
   const nextJson = JSON.stringify(nextData);
-  if (nextJson === state._lastGitDataJson && els.gitGraphList.dataset.rendered === '1') {
+  const changed = nextJson !== state._lastGitDataJson;
+  if (!changed && els.gitGraphList.dataset.rendered === '1') {
+    if (state.expandedChangePath && nextData?.isGitRepo) {
+      const activeItem = (nextData.changes || []).find((c) => c.path === state.expandedChangePath);
+      if (activeItem) loadWorkingDiff(nextData.rootPath, activeItem);
+    }
     return;
   }
   state._lastGitDataJson = nextJson;
   state.gitData = nextData;
+  if (changed) {
+    state.changeDiffCache.clear();
+  }
   renderGit();
+
+  // Keep expanded working-tree diff fresh after file edits or stage/unstage
+  if (changed && state.expandedChangePath && nextData?.isGitRepo) {
+    const activeItem = (nextData.changes || []).find((c) => c.path === state.expandedChangePath);
+    if (!activeItem) {
+      state.expandedChangePath = '';
+      renderGit();
+    } else {
+      loadWorkingDiff(nextData.rootPath, activeItem);
+    }
+  }
+}
+
+async function loadWorkingDiff(rootPath, item) {
+  const pathKey = item.path;
+  const prevJson = JSON.stringify(state.changeDiffCache.get(pathKey) || null);
+  let nextDiff;
+  try {
+    nextDiff = await apiPost('/api/git/working-diff', {
+      rootPath,
+      relPath: item.path,
+      staged: Boolean(item.staged),
+      untracked: Boolean(item.isUntracked),
+    });
+  } catch (err) {
+    nextDiff = { error: err.message };
+  }
+  const nextJson = JSON.stringify(nextDiff);
+  state.changeDiffCache.set(pathKey, nextDiff);
+  if (state.expandedChangePath === pathKey && nextJson !== prevJson) {
+    renderGit();
+  }
 }
 
 function renderGit() {
@@ -2019,6 +2061,10 @@ function renderGit() {
   const prevDiffKey = state.expandedCommitFileKey;
   const prevDiffScrollTop = prevDiffScroll ? prevDiffScroll.scrollTop : 0;
   const prevDiffScrollLeft = prevDiffScroll ? prevDiffScroll.scrollLeft : 0;
+  const prevChangeDiffScroll = els.gitChangesList.querySelector('.git-diff-scroll');
+  const prevChangePath = state.expandedChangePath;
+  const prevChangeScrollTop = prevChangeDiffScroll ? prevChangeDiffScroll.scrollTop : 0;
+  const prevChangeScrollLeft = prevChangeDiffScroll ? prevChangeDiffScroll.scrollLeft : 0;
 
   const d = state.gitData;
   if (!d || !d.isGitRepo) {
@@ -2060,9 +2106,10 @@ function renderGit() {
   } else {
     const frag = document.createDocumentFragment();
     for (const item of changes) {
+      const isDiffOpen = state.expandedChangePath === item.path;
       const row = document.createElement('div');
-      row.className = 'git-change-row';
-      row.title = item.path;
+      row.className = `git-change-row${isDiffOpen ? ' active-diff' : ''}`;
+      row.title = `${item.path}\n单击在 Git 栏查看 Diff · 双击打开文件`;
       row.innerHTML = `
         <span class="git-change-icon">${fileSvg(item.name, item.name.includes('.') ? '.' + item.name.split('.').pop() : '').replace(/width="20" height="20"/g, 'width="15" height="15"')}</span>
         <span class="git-change-name">${escapeHtml(item.name)}</span>
@@ -2090,13 +2137,29 @@ function renderGit() {
       });
       actWrap.appendChild(stageBtn);
 
-      row.addEventListener('click', () => {
-        if (item.code !== 'D') openPreview(d.rootPath, item.path);
+      row.addEventListener('click', async () => {
+        if (state.expandedChangePath === item.path) {
+          state.expandedChangePath = '';
+          renderGit();
+          return;
+        }
+        state.expandedChangePath = item.path;
+        renderGit();
+        await loadWorkingDiff(d.rootPath, item);
       });
       row.addEventListener('dblclick', () => {
         if (item.code !== 'D') openInAntigravity(item.uri, item.name);
       });
       frag.appendChild(row);
+
+      if (isDiffOpen) {
+        frag.appendChild(
+          buildInlineDiffElement(d.rootPath, item, state.changeDiffCache.get(item.path), () => {
+            state.expandedChangePath = '';
+            renderGit();
+          })
+        );
+      }
     }
     els.gitChangesList.replaceChildren(frag);
   }
@@ -2206,6 +2269,13 @@ function renderGit() {
     els.gitGraphList.replaceChildren(frag);
   }
   els.gitGraphList.dataset.rendered = '1';
+  if (prevChangePath && state.expandedChangePath === prevChangePath) {
+    const nextChangeScroll = els.gitChangesList.querySelector('.git-diff-scroll');
+    if (nextChangeScroll) {
+      nextChangeScroll.scrollTop = prevChangeScrollTop;
+      nextChangeScroll.scrollLeft = prevChangeScrollLeft;
+    }
+  }
   if (prevDiffKey && state.expandedCommitFileKey === prevDiffKey) {
     const nextDiffScroll = els.gitGraphList.querySelector('.git-diff-scroll');
     if (nextDiffScroll) {
@@ -2216,7 +2286,7 @@ function renderGit() {
   els.panelGit.scrollTop = panelScrollTop;
 }
 
-function buildInlineDiffElement(rootPath, file, diffData) {
+function buildInlineDiffElement(rootPath, file, diffData, onClose) {
   const wrap = document.createElement('div');
   wrap.className = 'git-inline-diff';
 
@@ -2255,8 +2325,11 @@ function buildInlineDiffElement(rootPath, file, diffData) {
   closeBtn.textContent = '收起';
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    state.expandedCommitFileKey = '';
-    renderGit();
+    if (onClose) onClose();
+    else {
+      state.expandedCommitFileKey = '';
+      renderGit();
+    }
   });
   acts.appendChild(closeBtn);
   head.appendChild(acts);

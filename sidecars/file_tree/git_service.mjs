@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { fsPathToUri, resolveSafeChild, uriToFsPath } from './fs_service.mjs';
+import { fsPathToUri, readFilePreview, resolveSafeChild, uriToFsPath } from './fs_service.mjs';
 
 function runGit(cwd, args, timeoutMs = 6000) {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -209,27 +209,7 @@ export async function gitCommitFiles({ rootPath, hash }) {
   return { hash: cleanHash, files };
 }
 
-export async function gitCommitFileDiff({ rootPath, hash, relPath }) {
-  const cleanHash = String(hash || '').trim();
-  if (!/^[0-9a-f]{4,40}$/i.test(cleanHash)) {
-    throw Object.assign(new Error('无效的提交哈希'), { status: 400 });
-  }
-  const cleanRel = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
-  if (!cleanRel) {
-    throw Object.assign(new Error('缺少文件路径'), { status: 400 });
-  }
-  const { root } = resolveSafeChild(rootPath, cleanRel);
-  const raw = await runGit(root, [
-    'diff-tree',
-    '--root',
-    '-p',
-    '--no-color',
-    '-U3',
-    cleanHash,
-    '--',
-    cleanRel,
-  ]);
-
+function parseUnifiedDiff(raw) {
   const rawLines = raw.split(/\r?\n/);
   const lines = [];
   let added = 0;
@@ -275,12 +255,91 @@ export async function gitCommitFileDiff({ rootPath, hash, relPath }) {
   }
 
   return {
-    hash: cleanHash,
-    relPath: cleanRel,
     isBinary,
     added,
     removed,
     truncated: rawLines.length > MAX_LINES && lines.length >= MAX_LINES,
     lines,
+  };
+}
+
+export async function gitCommitFileDiff({ rootPath, hash, relPath }) {
+  const cleanHash = String(hash || '').trim();
+  if (!/^[0-9a-f]{4,40}$/i.test(cleanHash)) {
+    throw Object.assign(new Error('无效的提交哈希'), { status: 400 });
+  }
+  const cleanRel = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!cleanRel) {
+    throw Object.assign(new Error('缺少文件路径'), { status: 400 });
+  }
+  const { root } = resolveSafeChild(rootPath, cleanRel);
+  const raw = await runGit(root, [
+    'diff-tree',
+    '--root',
+    '-p',
+    '--no-color',
+    '-U3',
+    cleanHash,
+    '--',
+    cleanRel,
+  ]);
+
+  return {
+    hash: cleanHash,
+    relPath: cleanRel,
+    ...parseUnifiedDiff(raw),
+  };
+}
+
+export async function gitWorkingFileDiff({ rootPath, relPath, staged = false, untracked = false }) {
+  const cleanRel = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!cleanRel) {
+    throw Object.assign(new Error('缺少文件路径'), { status: 400 });
+  }
+  const { root } = resolveSafeChild(rootPath, cleanRel);
+
+  if (untracked) {
+    const preview = readFilePreview({ rootPath: root, relPath: cleanRel });
+    if (preview.kind === 'image' || preview.kind === 'binary') {
+      return { relPath: cleanRel, isBinary: true, added: 0, removed: 0, truncated: false, lines: [] };
+    }
+    const content = preview.content || '';
+    const rawLines = content ? content.split(/\r?\n/) : [];
+    const MAX_LINES = 800;
+    const lines = [];
+    if (rawLines.length > 0) {
+      lines.push({ type: 'hunk', text: `@@ -0,0 +1,${rawLines.length} @@ (新文件)`, oldLn: '', newLn: '' });
+      const take = Math.min(rawLines.length, MAX_LINES - 1);
+      for (let i = 0; i < take; i++) {
+        lines.push({ type: 'add', text: rawLines[i], oldLn: '', newLn: i + 1 });
+      }
+    }
+    return {
+      relPath: cleanRel,
+      isBinary: false,
+      added: rawLines.length,
+      removed: 0,
+      truncated: Boolean(preview.truncated) || rawLines.length > MAX_LINES - 1,
+      lines,
+    };
+  }
+
+  let raw = '';
+  try {
+    raw = await runGit(root, ['diff', 'HEAD', '--no-color', '-U3', '--', cleanRel]);
+  } catch {
+    // Fallback for repositories with unborn HEAD (no commits yet)
+    raw = await runGit(root, ['diff', ...(staged ? ['--cached'] : []), '--no-color', '-U3', '--', cleanRel]);
+  }
+
+  if (!raw.trim() && staged) {
+    try {
+      raw = await runGit(root, ['diff', '--cached', '--no-color', '-U3', '--', cleanRel]);
+    } catch {}
+  }
+
+  return {
+    relPath: cleanRel,
+    ...parseUnifiedDiff(raw),
   };
 }
