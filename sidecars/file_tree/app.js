@@ -444,6 +444,13 @@ async function setWorkspacesFromUris(uris, { fromManual = false } = {}) {
     state.watchRevs.clear();
     state.selectedKey = '';
     state.selectedRow = null;
+    state.expandedChangePath = '';
+    state.expandedCommitHash = '';
+    state.expandedCommitFileKey = '';
+    state.changeDiffCache.clear();
+    state.commitFilesCache.clear();
+    state.commitDiffCache.clear();
+    state._lastGitDataJson = '';
     closePreview();
     if (nextRoots.length > 0) {
       await loadInitialRoots();
@@ -1383,6 +1390,9 @@ function showContextMenu(x, y, row) {
     items.push({ sep: true });
   } else {
     items.push({ label: row.expanded ? '折叠文件夹' : '展开文件夹', action: () => toggleDirectory(row) });
+    if (!row.isRoot) {
+      items.push({ label: '设为工作区打开', action: () => openManualRoot(row.absPath) });
+    }
     items.push({ label: '在此新建文件', action: () => openCreateModal(row.rootPath, row.relPath, 'file') });
     items.push({ label: '在此新建文件夹', action: () => openCreateModal(row.rootPath, row.relPath, 'dir') });
     items.push({ label: '在资源管理器中显示', action: () => revealExternal(row.rootPath, row.relPath) });
