@@ -863,6 +863,31 @@ html, body {
 .md-preview ul, .md-preview ol { margin: 0.45em 0; padding-left: 1.5em; }
 .md-preview li { margin: 0.2em 0; }
 
+.md-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.md-preview details {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--ft-border);
+  border-radius: 7px;
+  background: var(--ft-surface);
+}
+
+.md-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.md-preview details[open] > summary {
+  margin-bottom: 6px;
+}
+
 .md-preview blockquote {
   margin: 0.65em 0;
   padding: 4px 12px;

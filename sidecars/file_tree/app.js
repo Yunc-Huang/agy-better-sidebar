@@ -1394,18 +1394,92 @@ function resolveMdImageUrl(src, ctx) {
   return `/api/raw?${params.toString()}`;
 }
 
+function parseHtmlAttrs(attrStr) {
+  const attrs = {};
+  const re = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  let m;
+  while ((m = re.exec(attrStr || '')) !== null) {
+    attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
+  }
+  return attrs;
+}
+
+function sanitizeHref(href) {
+  const h = String(href || '').trim();
+  if (!h) return '';
+  if (/^javascript:/i.test(h) || /^data:/i.test(h) || /^vbscript:/i.test(h)) return '';
+  return h;
+}
+
+function sanitizeSafeImgTag(attrStr, ctx) {
+  const a = parseHtmlAttrs(attrStr);
+  const rawSrc = a.src || '';
+  if (!rawSrc) return '';
+  const resolved = resolveMdImageUrl(rawSrc, ctx);
+  if (!resolved) return escapeHtml(a.alt || '');
+  const parts = [
+    `src="${escapeHtml(resolved)}"`,
+    `data-md-src="${escapeHtml(rawSrc)}"`,
+    `alt="${escapeHtml(a.alt || '')}"`,
+    'loading="lazy"',
+  ];
+  if (a.width && /^\d+(%|px)?$/i.test(a.width)) parts.push(`width="${escapeHtml(a.width)}"`);
+  if (a.height && /^\d+(%|px)?$/i.test(a.height)) parts.push(`height="${escapeHtml(a.height)}"`);
+  return `<img ${parts.join(' ')} />`;
+}
+
+function sanitizeSafeInlineHtml(raw, ctx) {
+  // Temporarily stash whitelisted safe HTML tags before escaping remaining text
+  const tokens = [];
+  const stash = (html) => {
+    const idx = tokens.push(html) - 1;
+    return `\u0000MDHTML${idx}\u0000`;
+  };
+
+  let s = String(raw || '');
+  // <img> tags
+  s = s.replace(/<img\b([^>]*?)\/?\s*>/gi, (_, attrs) => stash(sanitizeSafeImgTag(attrs, ctx)));
+  // <br> tags
+  s = s.replace(/<br\s*\/?>/gi, () => stash('<br/>'));
+  // <a> tags
+  s = s.replace(/<a\b([^>]*?)>/gi, (_, attrs) => {
+    const a = parseHtmlAttrs(attrs);
+    const href = sanitizeHref(a.href);
+    if (!href) return stash('<a>');
+    const isExternal = /^https?:\/\//i.test(href);
+    return stash(
+      `<a href="${escapeHtml(href)}"${isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''}>`
+    );
+  });
+  s = s.replace(/<\/a>/gi, () => stash('</a>'));
+  // Basic formatting tags
+  s = s.replace(/<(\/?)(strong|b|em|i|del|s|code)>/gi, (_, slash, tag) =>
+    stash(`<${slash}${tag.toLowerCase()}>`)
+  );
+  return { text: s, tokens };
+}
+
 function formatInlineMd(text, ctx) {
-  let s = escapeHtml(text);
+  const { text: stashed, tokens } = sanitizeSafeInlineHtml(text, ctx);
+  let s = escapeHtml(stashed);
   s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => {
     const resolved = resolveMdImageUrl(src, ctx);
     return resolved ? `<img src="${escapeHtml(resolved)}" data-md-src="${escapeHtml(src)}" alt="${alt}" loading="lazy" />` : alt;
   });
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label, rawHref) => {
+    const href = sanitizeHref(rawHref);
+    if (!href) return label;
+    const isExternal = /^https?:\/\//i.test(href);
+    return `<a href="${escapeHtml(href)}"${isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
+  });
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  if (tokens.length > 0) {
+    s = s.replace(/\u0000MDHTML(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] ?? '');
+  }
   return s;
 }
 
@@ -1461,6 +1535,71 @@ function renderMarkdownSafe(md, ctx = null) {
     if (/^([-*_])\1{2,}$/.test(trimmed)) {
       closeLists();
       out.push('<hr/>');
+      continue;
+    }
+
+    // Safe HTML <details>...</details> block
+    if (/^<details\b[^>]*>$/i.test(trimmed)) {
+      closeLists();
+      const innerLines = [];
+      let summaryHtml = '详情';
+      i++;
+      while (i < lines.length && !/^<\/details>$/i.test(lines[i].trim())) {
+        const cur = lines[i].trim();
+        const sumMatch = /^<summary\b[^>]*>([\s\S]*?)<\/summary>$/i.exec(cur);
+        if (sumMatch) {
+          summaryHtml = formatInlineMd(sumMatch[1], ctx);
+        } else {
+          innerLines.push(lines[i]);
+        }
+        i++;
+      }
+      out.push(`<details><summary>${summaryHtml}</summary>${renderMarkdownSafe(innerLines.join('\n'), ctx)}</details>`);
+      continue;
+    }
+
+    // Safe HTML single-line or multi-line <h1..h6 align="...">...</h1>
+    const htmlHeadingMatch = /^<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>$/i.exec(trimmed);
+    if (htmlHeadingMatch) {
+      closeLists();
+      const lvl = htmlHeadingMatch[1];
+      const attrs = parseHtmlAttrs(htmlHeadingMatch[2]);
+      const align = /^(left|center|right)$/i.test(attrs.align || '') ? ` style="text-align:${attrs.align.toLowerCase()}"` : '';
+      out.push(`<h${lvl}${align}>${formatInlineMd(htmlHeadingMatch[3], ctx)}</h${lvl}>`);
+      continue;
+    }
+
+    // Safe HTML <p align="...">...</p> block
+    const htmlPOpen = /^<p\b([^>]*)>([\s\S]*)$/i.exec(trimmed);
+    if (htmlPOpen) {
+      closeLists();
+      const attrs = parseHtmlAttrs(htmlPOpen[1]);
+      const align = /^(left|center|right)$/i.test(attrs.align || '') ? ` style="text-align:${attrs.align.toLowerCase()}"` : '';
+      let body = htmlPOpen[2];
+      const closeInSame = /^(.*)<\/p>\s*$/i.exec(body);
+      if (closeInSame) {
+        out.push(`<p${align}>${formatInlineMd(closeInSame[1], ctx)}</p>`);
+      } else {
+        const buf = body ? [body] : [];
+        while (i + 1 < lines.length) {
+          i++;
+          const lt = lines[i].trim();
+          const closeMatch = /^(.*)<\/p>\s*$/i.exec(lt);
+          if (closeMatch) {
+            if (closeMatch[1].trim()) buf.push(closeMatch[1].trim());
+            break;
+          }
+          if (lt) buf.push(lt);
+        }
+        out.push(`<p${align}>${formatInlineMd(buf.join('\n'), ctx)}</p>`);
+      }
+      continue;
+    }
+
+    // Safe HTML standalone <img ... />
+    if (/^<img\b[^>]*\/?>$/i.test(trimmed)) {
+      closeLists();
+      out.push(`<p>${formatInlineMd(trimmed, ctx)}</p>`);
       continue;
     }
 
