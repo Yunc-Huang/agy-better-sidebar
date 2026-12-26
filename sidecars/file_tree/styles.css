@@ -346,6 +346,38 @@ html, body {
   border-color: var(--ft-accent);
 }
 
+/* Dev-only backend restart banner */
+.backend-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, #d97706 32%, var(--ft-border));
+  background: color-mix(in srgb, #f59e0b 14%, var(--ft-bg));
+  color: #92400e;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.backend-update-banner[hidden] {
+  display: none;
+}
+
+.backend-update-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .backend-update-banner {
+    color: #fcd34d;
+    background: color-mix(in srgb, #f59e0b 16%, var(--ft-bg));
+  }
+}
+
 /* Split layout */
 .split-container {
   flex: 1;

@@ -34,7 +34,7 @@ const state = {
   watchRevs: new Map(),
   uiVersion: '',
   _reloadHintShown: false,
-  _backendHintShown: false,
+  _backendBannerDismissed: false,
   // Flattened visible rows for keyboard navigation
   visibleRows: [],
   // Selection & Preview
@@ -111,6 +111,9 @@ const els = {
   manualPathInput: $('manual-path-input'),
   manualPathGo: $('manual-path-go'),
   manualPathReset: $('manual-path-reset'),
+  backendUpdateBanner: $('backend-update-banner'),
+  backendUpdateText: $('backend-update-text'),
+  backendUpdateClose: $('backend-update-close'),
   splitContainer: $('split-container'),
   treePane: $('tree-pane'),
   treeContent: $('tree-content'),
@@ -792,10 +795,21 @@ async function pollWatchVersions() {
     const { states, uiVersion, backendChanged, backendFiles } = await apiPost('/api/watch-version', {
       roots: state.roots.map((r) => r.path),
     });
-    if (backendChanged && !state._backendHintShown) {
-      state._backendHintShown = true;
-      const list = Array.isArray(backendFiles) && backendFiles.length ? `（${backendFiles.join(', ')}）` : '';
-      showToast(`检测到后端已更新${list}，请停用再启用插件以生效`);
+    if (els.backendUpdateBanner) {
+      if (backendChanged) {
+        const list = Array.isArray(backendFiles) && backendFiles.length ? `（${backendFiles.join(', ')}）` : '';
+        const msg = `后端已更新${list}，请停用再启用插件以生效`;
+        if (els.backendUpdateText) {
+          els.backendUpdateText.textContent = msg;
+          els.backendUpdateText.title = msg;
+        }
+        if (!state._backendBannerDismissed) {
+          els.backendUpdateBanner.hidden = false;
+        }
+      } else {
+        els.backendUpdateBanner.hidden = true;
+        state._backendBannerDismissed = false;
+      }
     }
     if (uiVersion) {
       if (!state.uiVersion) {
@@ -2358,6 +2372,11 @@ function wireEvents() {
   });
 
   els.btnRefresh.addEventListener('click', () => refreshExpandedDirs({ spin: true }));
+
+  els.backendUpdateClose?.addEventListener('click', () => {
+    state._backendBannerDismissed = true;
+    els.backendUpdateBanner.hidden = true;
+  });
 
   els.btnPinWorkspace.addEventListener('click', toggleConversationPin);
 

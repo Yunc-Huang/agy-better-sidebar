@@ -126,6 +126,12 @@
       <button id="manual-path-reset" type="button" class="mini-btn" title="恢复跟随当前工作区" hidden>跟随工作区</button>
     </div>
 
+    <!-- Dev-only persistent banner when backend .mjs files changed -->
+    <div id="backend-update-banner" class="backend-update-banner" role="status" hidden>
+      <span id="backend-update-text" class="backend-update-text">后端已更新，请停用再启用插件以生效</span>
+      <button id="backend-update-close" type="button" class="icon-btn tiny" title="暂时隐藏提示">×</button>
+    </div>
+
     <!-- Main split area: Tree + Right Col (Preview + Bottom Drawer) -->
     <div id="split-container" class="split-container">
       <main id="tree-pane" class="tree-pane" tabindex="0" role="tree" aria-label="工作区文件树">
