@@ -74,6 +74,8 @@ const els = {
   btnNewFolder: $('btn-new-folder'),
   btnCollapseAll: $('btn-collapse-all'),
   btnRefresh: $('btn-refresh'),
+  btnToggleLayout: $('btn-toggle-layout'),
+  layoutQuickLabel: $('layout-quick-label'),
   btnSettings: $('btn-settings'),
   btnPathBar: $('btn-path-bar'),
   settingsBackdrop: $('settings-backdrop'),
@@ -1742,6 +1744,15 @@ function applyLayout() {
   els.rightCol.classList.toggle('is-drawer-collapsed', state.drawerCollapsed);
   els.splitContainer.classList.toggle('is-preview-max', Boolean(state.previewMaximized && hasPreview));
   els.splitter.hidden = !(useHorizontal || hasPreview);
+  if (els.btnToggleLayout) {
+    els.btnToggleLayout.classList.toggle('active', useHorizontal);
+    els.btnToggleLayout.title = useHorizontal
+      ? '当前：左右分栏（点击切换为上下分栏）'
+      : '当前：上下分栏（点击切换为左右分栏）';
+  }
+  if (els.layoutQuickLabel) {
+    els.layoutQuickLabel.textContent = useHorizontal ? '左右' : '上下';
+  }
   els.btnMaximizePreview.classList.toggle('active', state.previewMaximized);
   if (!useHorizontal) {
     els.treePane.style.flex = '';
@@ -1894,6 +1905,16 @@ function wireEvents() {
   });
 
   els.btnRefresh.addEventListener('click', () => refreshExpandedDirs({ spin: true }));
+
+  els.btnToggleLayout.addEventListener('click', () => {
+    const nextHorizontal = !state.horizontalSplit;
+    state.layoutMode = nextHorizontal ? 'horizontal' : 'vertical';
+    state.horizontalSplit = nextHorizontal;
+    saveSettings();
+    syncSettingsControls();
+    applyLayout();
+    showToast(nextHorizontal ? '已切换为左右分栏' : '已切换为上下分栏');
+  });
 
   els.btnSettings.addEventListener('click', openSettings);
   els.settingsClose.addEventListener('click', closeSettings);
