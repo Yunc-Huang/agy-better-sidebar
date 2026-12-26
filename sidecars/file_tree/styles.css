@@ -90,14 +90,21 @@ html, body {
 }
 
 .toolbar-actions {
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar-actions::-webkit-scrollbar {
+  display: none;
 }
 
 .btn-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
+  flex-shrink: 0;
 }
 
 .toolbar-sep {
@@ -170,14 +177,20 @@ html, body {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
+.toolbar-actions .icon-btn:not(.labeled) {
+  width: 24px;
+  height: 24px;
+}
+
 .icon-btn.labeled {
   width: auto;
-  height: 26px;
-  padding: 0 7px;
-  gap: 4px;
-  font-size: 11.5px;
+  height: 24px;
+  padding: 0 4px;
+  gap: 2px;
+  font-size: 11px;
   font-family: var(--ft-font);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .icon-btn.labeled .btn-label {
