@@ -1333,6 +1333,46 @@ function renderPreview() {
     const wrap = document.createElement('div');
     wrap.className = 'md-preview';
     wrap.innerHTML = renderMarkdownSafe(data.content || '', { rootPath, relPath });
+    wrap.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]');
+      if (!a) return;
+      const rawHref = (a.getAttribute('href') || '').trim();
+      if (!rawHref) return;
+
+      // 1. In-page anchor link (#...)
+      if (rawHref.startsWith('#')) {
+        e.preventDefault();
+        const idRaw = rawHref.slice(1);
+        let decoded = idRaw;
+        try { decoded = decodeURIComponent(idRaw); } catch {}
+        const slug = slugifyMdHeading(decoded);
+        const headings = Array.from(wrap.querySelectorAll('h1,h2,h3,h4,h5,h6,[id]'));
+        const target = headings.find((el) => el.id === decoded || el.id === idRaw || (slug && el.id === slug));
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          showToast(`未找到锚点：#${decoded}`);
+        }
+        return;
+      }
+
+      // 2. External http(s) / mailto link
+      if (/^(https?:|mailto:)/i.test(rawHref)) {
+        e.preventDefault();
+        window.open(rawHref, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      // 3. Relative workspace document link (e.g. STARTUP.md, ./CHANGELOG.md)
+      const relWithoutHash = rawHref.split('#')[0].split('?')[0];
+      if (relWithoutHash) {
+        e.preventDefault();
+        const targetRel = resolveRelativeDocPath(relWithoutHash, { rootPath, relPath });
+        if (targetRel) {
+          openPreview(rootPath, targetRel);
+        }
+      }
+    });
     els.previewBody.replaceChildren(wrap);
   } else {
     const lines = (data.content || '').split(/\r?\n/);
@@ -1375,6 +1415,33 @@ function renderPreview() {
 }
 
 /* ==================== Safe Lightweight Markdown Renderer ==================== */
+function slugifyMdHeading(text) {
+  return String(text || '')
+    .replace(/<[^>]+>/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s]+/g, '-')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function resolveRelativeDocPath(href, ctx) {
+  if (!ctx?.rootPath) return '';
+  const baseDir = ctx.relPath && ctx.relPath.includes('/')
+    ? ctx.relPath.slice(0, ctx.relPath.lastIndexOf('/'))
+    : '';
+  const cleanSrc = String(href || '').replace(/\\/g, '/').replace(/^\.\//, '');
+  const joined = baseDir ? `${baseDir}/${cleanSrc}` : cleanSrc;
+  const parts = [];
+  for (const seg of joined.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') { if (parts.length) parts.pop(); }
+    else parts.push(seg);
+  }
+  return parts.join('/');
+}
+
 function resolveMdImageUrl(src, ctx) {
   if (/^https?:\/\//i.test(src)) return src;
   if (!ctx?.rootPath) return '';
@@ -1565,7 +1632,9 @@ function renderMarkdownSafe(md, ctx = null) {
       const lvl = htmlHeadingMatch[1];
       const attrs = parseHtmlAttrs(htmlHeadingMatch[2]);
       const align = /^(left|center|right)$/i.test(attrs.align || '') ? ` style="text-align:${attrs.align.toLowerCase()}"` : '';
-      out.push(`<h${lvl}${align}>${formatInlineMd(htmlHeadingMatch[3], ctx)}</h${lvl}>`);
+      const id = attrs.id || slugifyMdHeading(htmlHeadingMatch[3]);
+      const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
+      out.push(`<h${lvl}${idAttr}${align}>${formatInlineMd(htmlHeadingMatch[3], ctx)}</h${lvl}>`);
       continue;
     }
 
@@ -1607,7 +1676,9 @@ function renderMarkdownSafe(md, ctx = null) {
     if (hMatch) {
       closeLists();
       const lvl = hMatch[1].length;
-      out.push(`<h${lvl}>${formatInlineMd(hMatch[2], ctx)}</h${lvl}>`);
+      const slug = slugifyMdHeading(hMatch[2]);
+      const idAttr = slug ? ` id="${escapeHtml(slug)}"` : '';
+      out.push(`<h${lvl}${idAttr}>${formatInlineMd(hMatch[2], ctx)}</h${lvl}>`);
       continue;
     }
 
